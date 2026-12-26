@@ -9,7 +9,7 @@ import {
   applyEndorsedSuggestion, applySelection, buildMessage, clarificationCompose,
   createRecord, getCategory, getNode, selectionLabels, setCustomOptions, startCategory, type Selection
 } from './engine/engine';
-import { fetchAnswerOptions, fetchPersonalization, fetchSuggestions, fetchTranscribe } from './lib/api';
+import { fetchAnswerOptions, fetchPersonalization, fetchStatus, fetchSuggestions, fetchTranscribe, type StatusResponse } from './lib/api';
 import { childrenOf, loadButtons, moveButton, saveButtons, toCustomState } from './lib/buttons';
 import { TapLockout } from './lib/input';
 import { cancelSpeech, isMicAvailable, isTtsSupported, speak, startRecording, type AudioRecorder } from './lib/speech';
@@ -54,6 +54,8 @@ export function App() {
   const [screen, setScreenState] = useState<PatientScreen>({ name: 'home' });
   const [messages, setMessages] = useState<MessageRecord[]>(loadMessages());
   const [buttons, setButtons] = useState<CaregiverButton[]>(loadButtons);
+  const [aiStatus, setAiStatus] = useState<StatusResponse | null>(null);
+  const [aiStatusUnavailable, setAiStatusUnavailable] = useState(false);
   const custom = useMemo(() => toCustomState(buttons), [buttons]);
   const [learnedOrder, setLearnedOrder] = useState<string[]>(DEFAULT_ORDER);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -92,6 +94,18 @@ export function App() {
   useEffect(() => { tapLockoutMsRef.current = tapLockoutMs; saveTapLockoutMs(tapLockoutMs); }, [tapLockoutMs]);
   useEffect(() => { saveHoldToSelect(holdToSelect); }, [holdToSelect]);
   useEffect(() => { saveButtons(buttons); }, [buttons]);
+  useEffect(() => {
+    if (!caregiverMenuOpen) return;
+    let cancelled = false;
+    setAiStatus(null);
+    setAiStatusUnavailable(false);
+    fetchStatus().then((status) => {
+      if (!cancelled) setAiStatus(status);
+    }).catch(() => {
+      if (!cancelled) setAiStatusUnavailable(true);
+    });
+    return () => { cancelled = true; };
+  }, [caregiverMenuOpen]);
   const optionOrder = useMemo(() => {
     const order: Record<string, string[]> = {};
     for (const button of buttons) {
@@ -571,7 +585,7 @@ export function App() {
           </button>
         </div>
         {caregiverMenuOpen && (
-          <div role="dialog" aria-label={t(UI.caregiverSettings, lang)} className="absolute right-3 top-full z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border-2 border-slate-300 bg-white p-4 shadow-xl">
+          <div role="dialog" aria-label={t(UI.caregiverSettings, lang)} className="absolute right-3 top-full z-30 mt-2 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border-2 border-slate-300 bg-white p-4 shadow-xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-xl font-bold">{t(UI.caregiverSettings, lang)}</h2>
               <button onClick={() => setCaregiverMenuOpen(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-base">{t(UI.cancel, lang)}</button>
@@ -579,6 +593,20 @@ export function App() {
             <button onClick={() => setLang((current) => current === 'en' ? 'nl' : current === 'nl' ? 'sv' : 'en')} className="mb-4 flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-slate-300 px-4 text-left font-semibold">
               <Languages size={20} /> {t(UI.language, lang)}: {lang.toUpperCase()}
             </button>
+            <div role="status" className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              <div className="font-semibold">{t(UI.aiConnection, lang)}</div>
+              <div>
+                {aiStatusUnavailable
+                  ? t(UI.aiStatusUnavailable, lang)
+                  : !aiStatus
+                    ? t(UI.aiChecking, lang)
+                    : !aiStatus.connected
+                      ? `${t(UI.aiHostUnavailable, lang)} ${aiStatus.baseUrl ?? ''}`
+                      : aiStatus.modelAvailable
+                        ? `${t(UI.aiConnectedModel, lang)}: ${aiStatus.model}`
+                        : `${t(UI.aiModelMissing, lang)} ${aiStatus.model}${aiStatus.models?.length ? ` — ${t(UI.aiAvailableModels, lang)} ${aiStatus.models.join(', ')}` : ''}`}
+              </div>
+            </div>
             <label className="mb-5 block text-sm font-semibold text-slate-700">
               {t(UI.textSize, lang)}
               <input type="range" min={1} max={1.6} step={0.05} value={textScale} onChange={(event) => setTextScale(Number(event.target.value))} className="mt-2 w-full" />

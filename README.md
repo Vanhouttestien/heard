@@ -10,7 +10,7 @@ Caregiver controls (language, size, Buttons, Reset, and tap-safety settings) are
 ## Stack
 - Frontend: React + TypeScript + Vite + Tailwind CSS + Lucide icons
 - Backend: Node.js + TypeScript + Express + Zod
-- AI: Ollama local HTTP API (default model `qwen2.5:1.5b`)
+- AI: Ollama local HTTP API (default model `qwen3:4b`)
 - Local/offline STT: `scripts/stt-server.py` (faster-whisper CPU) or whisper.cpp / WhisperKit (OpenAI-compatible `/v1/audio/transcriptions`)
 - Speech output: browser `speechSynthesis` using on-device voices
 - Storage: browser LocalStorage for confirmed choices/preferences only (question audio and transcripts are never saved)
@@ -28,7 +28,7 @@ Caregiver controls (language, size, Buttons, Reset, and tap-safety settings) are
 2. Copy env:
    - `cp .env.example server/.env` (or set env vars in your shell)
 3. (Optional) Start Ollama and pull model:
-   - `ollama pull qwen2.5:1.5b`
+   - `ollama pull qwen3:4b`
    - `ollama serve` (if not already running)
 4. (Optional) Set up local/offline speech-to-text for family questions (listens on `127.0.0.1:9180`); `npm run dev` auto-starts it from this venv if port 9180 is free:
    - faster-whisper (CPU, EN/NL/SV, used on Intel Macs):
