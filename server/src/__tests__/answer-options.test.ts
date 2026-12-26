@@ -45,6 +45,7 @@ describe('answer options', () => {
     const res = fallbackAnswerOptions(baseRequest);
     expect(res.options.map((o) => o.label)).toEqual(['Yes', 'No', 'Not sure']);
     expect(res.options).toHaveLength(3);
+    expect(res.options.every((option) => option.reason === undefined)).toBe(true);
   });
 
   it('uses localized standard answers supplied by the client', () => {

@@ -51,6 +51,7 @@ export const UI: Record<string, LocalizedString> = {
   },
   aiSuggestions: { en: 'Suggestions (optional)', nl: 'Suggesties (optioneel)', sv: 'Förslag (valfritt)' },
   aiLabel: { en: 'Suggestion (not chosen yet)', nl: 'Suggestie (nog niet gekozen)', sv: 'Förslag (inte valt än)' },
+  aiAnswerLabel: { en: 'AI-generated answer', nl: 'AI-gegenereerd antwoord', sv: 'AI-genererat svar' },
   aiUnavailable: { en: 'AI unavailable - using standard options', nl: 'AI niet beschikbaar - standaardopties worden gebruikt', sv: 'AI inte tillgänglig - standardalternativ används' },
   selected: { en: 'You chose', nl: 'U koos', sv: 'Du valde' },
   messageForFamily: { en: 'Message for family', nl: 'Bericht voor familie', sv: 'Meddelande till familjen' },

@@ -60,6 +60,7 @@ export function App() {
   const [stats, setStats] = useState(() => loadStats());
   const [questionInput, setQuestionInput] = useState('');
   const [answerGeneration, setAnswerGeneration] = useState(0);
+  const [answerAiUnavailable, setAnswerAiUnavailable] = useState(false);
   const previousAnswerSetsRef = useRef<string[][]>([]);
   const answerHistoryQuestionRef = useRef<string | null>(null);
   const [recording, setRecording] = useState(false);
@@ -271,6 +272,7 @@ export function App() {
     setSttError(null);
     setQuestionInput('');
     setAnswerGeneration(0);
+    setAnswerAiUnavailable(false);
     previousAnswerSetsRef.current = [];
     answerHistoryQuestionRef.current = null;
     cancelSpeech();
@@ -498,6 +500,7 @@ export function App() {
   useEffect(() => {
     if (!questionStep) return;
     let cancelled = false;
+    setAnswerAiUnavailable(false);
     const context = buildSuggestionContext(lang, messages);
     const fixedOptions = [t(UI.yes, lang), t(UI.no, lang), t(UI.notSure, lang)];
     const fallback = fixedOptions.map((label): AnswerOption => ({ label, reason: t(UI.questionCategoryLabel, lang), source: 'fixed' }));
@@ -512,11 +515,13 @@ export function App() {
     }).then((res) => {
       if (cancelled) return;
       const options = res.options.length ? res.options : fallback;
+      setAnswerAiUnavailable(Boolean(res.unavailable || res.source === 'fallback' || !res.options.length));
       setScreen((prev) => prev.name === 'question' && prev.step === 'answers' && prev.question === questionStep
         ? { ...prev, options: options.slice(0, 3) }
         : prev);
     }).catch(() => {
       if (cancelled) return;
+      setAnswerAiUnavailable(true);
       setScreen((prev) => prev.name === 'question' && prev.step === 'answers' && prev.question === questionStep
         ? { ...prev, options: fallback }
         : prev);
@@ -650,7 +655,7 @@ export function App() {
                 />
               )}
               {screen.name === 'question' && screen.step === 'answers' && (
-                <QuestionAnswersScreen lang={lang} question={screen.question} options={screen.options} onPick={handlePickAnswer} onRegenerate={handleRegenerateAnswers} />
+                <QuestionAnswersScreen lang={lang} question={screen.question} options={screen.options} aiUnavailable={answerAiUnavailable} onPick={handlePickAnswer} onRegenerate={handleRegenerateAnswers} />
               )}
               {screen.name === 'confirm' && <ConfirmScreen lang={lang} message={screen.message} onConfirm={confirmMessage} onEdit={handleBack} />}
               {screen.name === 'done' && <DoneScreen lang={lang} record={screen.record} speechOn={speechOn} ttsSupported={ttsSupported} onHome={goHome} onRepeat={() => speak(screen.record.message, screen.record.lang)} />}
@@ -854,7 +859,7 @@ function QuestionCaptureScreen({ lang, value, recording, transcribing, error, in
   );
 }
 
-function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }: { lang: Lang; question: string; options: AnswerOption[]; onPick: (label: string) => void; onRegenerate: () => void }) {
+function QuestionAnswersScreen({ lang, question, options, aiUnavailable, onPick, onRegenerate }: { lang: Lang; question: string; options: AnswerOption[]; aiUnavailable: boolean; onPick: (label: string) => void; onRegenerate: () => void }) {
   return (
     <div>
       <div className="patient-message-card bg-white rounded-3xl border border-slate-200 p-5 mb-5">
@@ -873,21 +878,20 @@ function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }
           <button key={`${o.label}-${i}`} onClick={() => onPick(o.label)}
             className={`patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 p-5 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
             {o.source === 'ai' && (
-              <div className="mb-2 flex items-center justify-between gap-2 text-xs uppercase tracking-wide text-emerald-700">
-                <span>{t(o.intent === 'affirmative' ? UI.yes : o.intent === 'negative' ? UI.no : UI.notSure, lang)}</span>
-                <span className="flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</span>
-              </div>
+              <div className="mb-2 flex items-center gap-1 text-xs uppercase tracking-wide text-emerald-700"><Sparkles size={14} /> {t(UI.aiAnswerLabel, lang)}</div>
             )}
             <div className="text-2xl font-semibold text-calm-900">{o.label}</div>
-            {o.reason && <div className="text-sm text-slate-600 mt-2">{o.reason}</div>}
           </button>
         ))}
-        <button onClick={onRegenerate} disabled={options.length === 0}
-          className="patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-60">
-          {options.length === 0 ? <Loader2 size={24} className="animate-spin" /> : <RefreshCw size={24} />}
-          {options.length === 0 ? t(UI.regeneratingAnswers, lang) : t(UI.otherAnswer, lang)}
-        </button>
+        {!aiUnavailable && (
+          <button onClick={onRegenerate} disabled={options.length === 0}
+            className="patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-60">
+            {options.length === 0 ? <Loader2 size={24} className="animate-spin" /> : <RefreshCw size={24} />}
+            {options.length === 0 ? t(UI.regeneratingAnswers, lang) : t(UI.otherAnswer, lang)}
+          </button>
+        )}
       </div>
+      {aiUnavailable && <p role="status" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">{t(UI.aiUnavailable, lang)}</p>}
     </div>
   );
 }

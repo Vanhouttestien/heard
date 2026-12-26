@@ -247,12 +247,6 @@ export function fallbackPersonalization(input: PersonalizationRequest): Personal
   return { orderedCategoryIds: ordered, highlightedOptionIds: [], rationale: langRationale(parsed.lang) };
 }
 
-const ANSWER_REASONS: Record<'en' | 'nl' | 'sv', string> = {
-  en: 'Answer possibility',
-  nl: 'Antwoordmogelijkheid',
-  sv: 'Svarsalternativ',
-};
-
 export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<AnswerOptionsResponse> {
   const parsed = AnswerOptionsRequestSchema.parse(input);
   const languageNames: Record<AnswerOptionsRequest['lang'], string> = {
@@ -307,7 +301,6 @@ export function fallbackAnswerOptions(input: AnswerOptionsRequest): AnswerOption
   const intents: AnswerOption['intent'][] = ['affirmative', 'negative', 'uncertain'];
   const options: AnswerOption[] = parsed.fixedOptions.map((label, index) => ({
     label,
-    reason: ANSWER_REASONS[parsed.lang],
     source: 'fixed',
     intent: intents[index],
   }));
