@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import {
   ArrowLeft, Home, Languages, MessageCircleMore, RefreshCw,
   Sparkles, CheckCircle2, XCircle, SlidersHorizontal, Plus, Trash2,
@@ -38,6 +38,8 @@ export function App() {
   const [textScale, setTextScale] = useState<number>(loadTextScale());
   const [speechOn, setSpeechOn] = useState<boolean>(loadSpeech);
   const [view, setView] = useState<'patient' | 'customize'>('patient');
+  const [caregiverMenuOpen, setCaregiverMenuOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [screen, setScreen] = useState<PatientScreen>({ name: 'home' });
   const [messages, setMessages] = useState<MessageRecord[]>(loadMessages());
   const [buttons, setButtons] = useState<CaregiverButton[]>(loadButtons);
@@ -52,6 +54,7 @@ export function App() {
   const [sttError, setSttError] = useState<string | null>(null);
   const recorderRef = useRef<AudioRecorder | null>(null);
   const questionInputRef = useRef<HTMLTextAreaElement>(null);
+  const caregiverPressRef = useRef<number | null>(null);
 
   useEffect(() => { saveLang(lang); }, [lang]);
   useEffect(() => { saveTextScale(textScale); }, [textScale]);
@@ -67,7 +70,11 @@ export function App() {
     return order;
   }, [buttons]);
   useEffect(() => { setCustomOptions(custom.options, custom.hiddenOptionIds, custom.standardOverrides, optionOrder); }, [custom, optionOrder]);
-  useEffect(() => () => { recorderRef.current?.cancel(); cancelSpeech(); }, []);
+  useEffect(() => () => {
+    recorderRef.current?.cancel();
+    cancelSpeech();
+    if (caregiverPressRef.current !== null) window.clearTimeout(caregiverPressRef.current);
+  }, []);
 
   const ttsSupported = isTtsSupported();
   const isAdapted = learnedOrder.join(',') !== DEFAULT_ORDER.join(',');
@@ -110,7 +117,29 @@ export function App() {
     setSuggestions([]);
   }
 
-  function handleReset() {
+  function startCaregiverPress() {
+    if (caregiverPressRef.current !== null) window.clearTimeout(caregiverPressRef.current);
+    caregiverPressRef.current = window.setTimeout(() => {
+      setCaregiverMenuOpen((open) => !open);
+      caregiverPressRef.current = null;
+    }, 700);
+  }
+
+  function stopCaregiverPress() {
+    if (caregiverPressRef.current !== null) {
+      window.clearTimeout(caregiverPressRef.current);
+      caregiverPressRef.current = null;
+    }
+  }
+
+  function handleCaregiverKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setCaregiverMenuOpen((open) => !open);
+    }
+  }
+
+  function performReset() {
     resetDemo();
     setMessages([]);
     setStats(loadStats());
@@ -118,6 +147,8 @@ export function App() {
     setLearnedOrder(DEFAULT_ORDER);
     setSpeechOn(true);
     setQuestionInput('');
+    setCaregiverMenuOpen(false);
+    setResetConfirmOpen(false);
     goHome();
   }
 
@@ -434,33 +465,52 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-calm-50 text-calm-900" style={{ fontSize: `${16 * textScale}px` }}>
-      <header className="flex items-center justify-between gap-3 px-4 py-3 bg-white/80 border-b border-slate-200">
+      <header className="relative flex items-center justify-between gap-3 px-4 py-3 bg-white/80 border-b border-slate-200">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-calm-800 text-white flex items-center justify-center font-bold">H</div>
+          <button
+            type="button"
+            aria-label={t(UI.caregiverSettingsHint, lang)}
+            title={t(UI.caregiverSettingsHint, lang)}
+            onPointerDown={startCaregiverPress}
+            onPointerUp={stopCaregiverPress}
+            onPointerLeave={stopCaregiverPress}
+            onPointerCancel={stopCaregiverPress}
+            onContextMenu={(event) => event.preventDefault()}
+            onKeyDown={handleCaregiverKeyDown}
+            className="w-10 h-10 rounded-xl bg-calm-800 text-white flex items-center justify-center font-bold"
+          >H</button>
           <div>
             <div className="text-xl font-semibold text-calm-900 leading-tight">{t(UI.appName, lang)}</div>
             <div className="text-sm text-slate-600 hidden sm:block">{t(UI.tagline, lang)}</div>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          <button onClick={() => setLang((l) => l === 'en' ? 'nl' : l === 'nl' ? 'sv' : 'en')} className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm flex items-center gap-2" title={t(UI.language, lang)}>
-            <Languages size={18} /> {lang.toUpperCase()}
-          </button>
-          <label className="text-sm text-slate-600 flex items-center gap-2">
-            {t(UI.textSize, lang)}
-            <input type="range" min={1} max={1.6} step={0.05} value={textScale} onChange={(e) => setTextScale(Number(e.target.value))} className="w-28" />
-          </label>
           <button onClick={handleToggleSpeech} disabled={!ttsSupported} className={`px-3 py-2 rounded-lg border text-sm flex items-center gap-2 ${!ttsSupported ? 'bg-slate-100 border-slate-200 text-slate-400' : speechOn ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-white border-slate-300 text-slate-700'}`} title={ttsSupported ? (speechOn ? t(UI.speechOn, lang) : t(UI.speechOff, lang)) : t(UI.speechUnavailable, lang)}>
             {speechOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
             <span className="hidden md:inline">{speechOn ? t(UI.speechOn, lang) : t(UI.speechOff, lang)}</span>
           </button>
-          <button onClick={() => { setView(view === 'customize' ? 'patient' : 'customize'); setSuggestions([]); }} className={`px-3 py-2 rounded-lg border text-sm flex items-center gap-2 ${view === 'customize' ? 'bg-calm-800 text-white border-calm-800' : 'bg-white border-slate-300 text-slate-800'}`}>
-            <SlidersHorizontal size={16} /> {t(UI.customize, lang)}
-          </button>
-          <button onClick={handleReset} className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-600 text-sm flex items-center gap-2" title={t(UI.reset, lang)}>
-            <RefreshCw size={16} />
-          </button>
         </div>
+        {caregiverMenuOpen && (
+          <div role="dialog" aria-label={t(UI.caregiverSettings, lang)} className="absolute right-3 top-full z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border-2 border-slate-300 bg-white p-4 shadow-xl">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">{t(UI.caregiverSettings, lang)}</h2>
+              <button onClick={() => setCaregiverMenuOpen(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-base">{t(UI.cancel, lang)}</button>
+            </div>
+            <button onClick={() => setLang((current) => current === 'en' ? 'nl' : current === 'nl' ? 'sv' : 'en')} className="mb-4 flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-slate-300 px-4 text-left font-semibold">
+              <Languages size={20} /> {t(UI.language, lang)}: {lang.toUpperCase()}
+            </button>
+            <label className="mb-5 block text-sm font-semibold text-slate-700">
+              {t(UI.textSize, lang)}
+              <input type="range" min={1} max={1.6} step={0.05} value={textScale} onChange={(event) => setTextScale(Number(event.target.value))} className="mt-2 w-full" />
+            </label>
+            <button onClick={() => { setView(view === 'customize' ? 'patient' : 'customize'); setCaregiverMenuOpen(false); setSuggestions([]); }} className={`mb-3 flex min-h-[52px] w-full items-center gap-3 rounded-xl border px-4 text-left font-semibold ${view === 'customize' ? 'bg-calm-800 text-white border-calm-800' : 'border-slate-300 bg-white text-slate-800'}`}>
+              <SlidersHorizontal size={20} /> {t(UI.customize, lang)}
+            </button>
+            <button onClick={() => { setCaregiverMenuOpen(false); setResetConfirmOpen(true); }} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-slate-300 px-4 text-left font-semibold text-slate-700">
+              <RefreshCw size={20} /> {t(UI.reset, lang)}
+            </button>
+          </div>
+        )}
       </header>
       {!ttsSupported && (
         <div className="max-w-6xl mx-auto px-4 pt-2 text-sm text-amber-800">{t(UI.speechUnavailable, lang)}</div>
@@ -516,6 +566,18 @@ export function App() {
           </>
         )}
       </main>
+      {resetConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="reset-confirm-title" className="w-full max-w-lg rounded-3xl border-2 border-slate-200 bg-white p-7 shadow-2xl">
+            <h2 id="reset-confirm-title" className="mb-3 text-2xl font-bold text-calm-900">{t(UI.resetConfirmationTitle, lang)}</h2>
+            <p className="mb-6 text-lg text-slate-700">{t(UI.resetConfirmationBody, lang)}</p>
+            <div className="flex flex-wrap justify-end gap-3">
+              <button onClick={() => setResetConfirmOpen(false)} className="min-h-[56px] rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold">{t(UI.cancel, lang)}</button>
+              <button onClick={performReset} className="min-h-[56px] rounded-xl bg-rose-700 px-5 text-lg font-semibold text-white">{t(UI.confirmReset, lang)}</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

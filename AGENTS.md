@@ -17,6 +17,7 @@ Heard is a simple, experimental tablet communication tool (NOT a medically valid
 ### A. Patient interface (`client/src/`)
 - Renders exactly two large home choices (Standard buttons and Conversational). The standard page shows up to four editable category choices; individual flows and clarification choices are also capped at four visible choices.
 - Includes a separate Buttons page to edit, reorder, hide, restore, and add top-level or sub-buttons. Built-ins are never deleted, and custom deletion requires confirmation. Existing settings migrate locally.
+- Caregiver-only language, size, Buttons, and Reset controls are behind a long press; Reset has an in-app confirmation.
 - Uses browser `speechSynthesis` for read-aloud (toggle on by default) and `MediaRecorder` only to capture family questions locally; transcription happens on the local STT server.
 - Must work fully without AI (typed question fallback, standard answer options). No typing required by the patient, no time limits.
 

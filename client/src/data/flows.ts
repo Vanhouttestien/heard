@@ -58,6 +58,16 @@ export const UI: Record<string, LocalizedString> = {
   language: { en: 'Language', nl: 'Taal', sv: 'Språk' },
   textSize: { en: 'Button size', nl: 'Knopgrootte', sv: 'Knappstorlek' },
   reset: { en: 'Reset', nl: 'Resetten', sv: 'Återställ' },
+  caregiverSettings: { en: 'Caregiver settings', nl: 'Instellingen voor verzorgers', sv: 'Inställningar för vårdgivare' },
+  caregiverSettingsHint: { en: 'Hold for caregiver settings', nl: 'Houd ingedrukt voor instellingen', sv: 'Håll ned för vårdarinställningar' },
+  resetConfirmationTitle: { en: 'Reset this tablet?', nl: 'Deze tablet resetten?', sv: 'Återställa surfplattan?' },
+  resetConfirmationBody: {
+    en: 'This clears saved choices and button settings on this tablet.',
+    nl: 'Dit verwijdert opgeslagen keuzes en knopinstellingen van deze tablet.',
+    sv: 'Detta raderar sparade val och knappinställningar på surfplattan.',
+  },
+  confirmReset: { en: 'Yes, reset', nl: 'Ja, resetten', sv: 'Ja, återställ' },
+  cancel: { en: 'Cancel', nl: 'Annuleren', sv: 'Avbryt' },
   nothingSelected: { en: 'No saved choices yet.', nl: 'Nog geen opgeslagen keuzes.', sv: 'Inga sparade val ännu.' },
   adaptedOrder: {
     en: 'Button order is adapted to your previous choices.',
