@@ -9,6 +9,8 @@ const KEYS = {
   categoryOrder: 'heard.categoryOrder.v1',
   speech: 'heard.speech.v1',
   buttons: 'heard.buttons.v1',
+  tapLockout: 'heard.tapLockout.v1',
+  holdToSelect: 'heard.holdToSelect.v1',
 };
 
 function safeParse<T>(raw: string | null, fallback: T): T {
@@ -61,6 +63,23 @@ export function loadTextScale(): number {
   return n >= 1 && n <= 1.6 ? n : 1.15;
 }
 export function saveTextScale(v: number) { localStorage.setItem(KEYS.textScale, String(v)); }
+
+export function loadTapLockoutMs(): number {
+  const raw = localStorage.getItem(KEYS.tapLockout);
+  if (raw === null) return 1000;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 3000 ? value : 1000;
+}
+export function saveTapLockoutMs(value: number) {
+  localStorage.setItem(KEYS.tapLockout, String(Math.min(3000, Math.max(0, value))));
+}
+
+export function loadHoldToSelect(): boolean {
+  return localStorage.getItem(KEYS.holdToSelect) === 'true';
+}
+export function saveHoldToSelect(value: boolean) {
+  localStorage.setItem(KEYS.holdToSelect, String(value));
+}
 
 export function loadSpeech(): boolean {
   const v = localStorage.getItem(KEYS.speech);

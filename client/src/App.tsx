@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import {
   ArrowLeft, Home, Languages, MessageCircleMore, RefreshCw,
   Sparkles, CheckCircle2, XCircle, SlidersHorizontal, Plus, Trash2,
@@ -11,8 +11,9 @@ import {
 } from './engine/engine';
 import { fetchAnswerOptions, fetchPersonalization, fetchSuggestions, fetchTranscribe } from './lib/api';
 import { childrenOf, loadButtons, moveButton, saveButtons, toCustomState } from './lib/buttons';
+import { TapLockout } from './lib/input';
 import { cancelSpeech, isMicAvailable, isTtsSupported, speak, startRecording, type AudioRecorder } from './lib/speech';
-import { loadLang, loadMessages, loadSpeech, loadStats, loadTextScale, recordConfirmed, resetDemo, saveLang, saveSpeech, saveTextScale } from './lib/storage';
+import { loadHoldToSelect, loadLang, loadMessages, loadSpeech, loadStats, loadTapLockoutMs, loadTextScale, recordConfirmed, resetDemo, saveHoldToSelect, saveLang, saveSpeech, saveTapLockoutMs, saveTextScale } from './lib/storage';
 import type { AnswerOption, CaregiverButton, CategoryId, Lang, MessageRecord, Suggestion } from './types';
 
 type PatientScreen =
@@ -23,6 +24,16 @@ type PatientScreen =
   | { name: 'question'; step: 'capture' | 'answers'; question: string; options: AnswerOption[] }
   | { name: 'confirm'; categoryId: CategoryId | 'other' | 'question'; selections: Selection[]; message: string; question?: string }
   | { name: 'done'; record: MessageRecord };
+
+function screenBoundary(screen: PatientScreen): string {
+  switch (screen.name) {
+    case 'menu': return `menu:${screen.buttonId}`;
+    case 'flow': return `flow:${screen.categoryId}:${screen.nodeId}`;
+    case 'question': return `question:${screen.step}`;
+    case 'confirm': return `confirm:${screen.categoryId}`;
+    default: return screen.name;
+  }
+}
 
 const DEFAULT_ORDER: string[] = CATEGORIES.map((c) => c.id);
 
@@ -40,7 +51,7 @@ export function App() {
   const [view, setView] = useState<'patient' | 'customize'>('patient');
   const [caregiverMenuOpen, setCaregiverMenuOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [screen, setScreen] = useState<PatientScreen>({ name: 'home' });
+  const [screen, setScreenState] = useState<PatientScreen>({ name: 'home' });
   const [messages, setMessages] = useState<MessageRecord[]>(loadMessages());
   const [buttons, setButtons] = useState<CaregiverButton[]>(loadButtons);
   const custom = useMemo(() => toCustomState(buttons), [buttons]);
@@ -52,13 +63,31 @@ export function App() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [sttError, setSttError] = useState<string | null>(null);
+  const [tapLockoutMs, setTapLockoutMs] = useState(loadTapLockoutMs);
+  const [holdToSelect, setHoldToSelect] = useState(loadHoldToSelect);
   const recorderRef = useRef<AudioRecorder | null>(null);
   const questionInputRef = useRef<HTMLTextAreaElement>(null);
   const caregiverPressRef = useRef<number | null>(null);
+  const tapLockoutRef = useRef(new TapLockout());
+  const tapLockoutMsRef = useRef(tapLockoutMs);
+  const holdTimerRef = useRef<number | null>(null);
+  const holdTargetRef = useRef<HTMLButtonElement | null>(null);
+
+  function setScreen(next: PatientScreen | ((previous: PatientScreen) => PatientScreen)) {
+    setScreenState((previous) => {
+      const nextScreen = typeof next === 'function' ? next(previous) : next;
+      if (screenBoundary(previous) !== screenBoundary(nextScreen)) {
+        tapLockoutRef.current.start(tapLockoutMsRef.current);
+      }
+      return nextScreen;
+    });
+  }
 
   useEffect(() => { saveLang(lang); }, [lang]);
   useEffect(() => { saveTextScale(textScale); }, [textScale]);
   useEffect(() => { saveSpeech(speechOn); }, [speechOn]);
+  useEffect(() => { tapLockoutMsRef.current = tapLockoutMs; saveTapLockoutMs(tapLockoutMs); }, [tapLockoutMs]);
+  useEffect(() => { saveHoldToSelect(holdToSelect); }, [holdToSelect]);
   useEffect(() => { saveButtons(buttons); }, [buttons]);
   const optionOrder = useMemo(() => {
     const order: Record<string, string[]> = {};
@@ -74,6 +103,7 @@ export function App() {
     recorderRef.current?.cancel();
     cancelSpeech();
     if (caregiverPressRef.current !== null) window.clearTimeout(caregiverPressRef.current);
+    if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
   }, []);
 
   const ttsSupported = isTtsSupported();
@@ -130,6 +160,38 @@ export function App() {
       window.clearTimeout(caregiverPressRef.current);
       caregiverPressRef.current = null;
     }
+  }
+
+  function handlePatientClickCapture(event: ReactMouseEvent<HTMLElement>) {
+    if (tapLockoutRef.current.isLocked()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (holdToSelect && event.detail > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  function startHoldSelection(event: ReactPointerEvent<HTMLElement>) {
+    if (!holdToSelect || tapLockoutRef.current.isLocked()) return;
+    const target = event.target instanceof Element ? event.target.closest('button') : null;
+    if (!(target instanceof HTMLButtonElement) || target.disabled) return;
+    if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+    holdTargetRef.current = target;
+    holdTimerRef.current = window.setTimeout(() => {
+      if (holdTargetRef.current === target && target.isConnected && !target.disabled) target.click();
+      holdTimerRef.current = null;
+    }, 700);
+  }
+
+  function stopHoldSelection() {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    holdTargetRef.current = null;
   }
 
   function handleCaregiverKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
@@ -503,6 +565,14 @@ export function App() {
               {t(UI.textSize, lang)}
               <input type="range" min={1} max={1.6} step={0.05} value={textScale} onChange={(event) => setTextScale(Number(event.target.value))} className="mt-2 w-full" />
             </label>
+            <label className="mb-5 block text-sm font-semibold text-slate-700">
+              {t(UI.tapDelay, lang)} ({(tapLockoutMs / 1000).toLocaleString(lang, { maximumFractionDigits: 2 })} s)
+              <input type="range" min={0} max={3000} step={250} value={tapLockoutMs} onChange={(event) => setTapLockoutMs(Number(event.target.value))} className="mt-2 w-full" />
+            </label>
+            <label className="mb-5 flex items-center gap-3 text-sm font-semibold text-slate-700">
+              <input type="checkbox" checked={holdToSelect} onChange={(event) => setHoldToSelect(event.target.checked)} className="h-5 w-5" />
+              {t(UI.holdToSelect, lang)}
+            </label>
             <button onClick={() => { setView(view === 'customize' ? 'patient' : 'customize'); setCaregiverMenuOpen(false); setSuggestions([]); }} className={`mb-3 flex min-h-[52px] w-full items-center gap-3 rounded-xl border px-4 text-left font-semibold ${view === 'customize' ? 'bg-calm-800 text-white border-calm-800' : 'border-slate-300 bg-white text-slate-800'}`}>
               <SlidersHorizontal size={20} /> {t(UI.customize, lang)}
             </button>
@@ -516,7 +586,14 @@ export function App() {
         <div className="max-w-6xl mx-auto px-4 pt-2 text-sm text-amber-800">{t(UI.speechUnavailable, lang)}</div>
       )}
 
-      <main className="max-w-6xl mx-auto p-4 md:p-6">
+      <main
+        className="max-w-6xl mx-auto p-4 md:p-6"
+        onClickCapture={handlePatientClickCapture}
+        onPointerDownCapture={startHoldSelection}
+        onPointerUpCapture={stopHoldSelection}
+        onPointerCancelCapture={stopHoldSelection}
+        onPointerLeave={stopHoldSelection}
+      >
         {view === 'customize' ? (
           <CustomizeScreen lang={lang} buttons={buttons} setButtons={setButtons} onDone={goHome} />
         ) : (

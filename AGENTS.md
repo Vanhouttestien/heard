@@ -58,7 +58,7 @@ Uses Ollama chat endpoint with structured JSON output, low temperature, timeout.
 
 ## Accessibility requirements
 - Tablet-first landscape. No more than four communication choices are shown at once; the home screen starts with two huge buttons. Use high contrast, generous spacing, calm/reassuring colors, minimal text, and simple icons.
-- No typing required by the patient, no time limits. Clear BACK/HOME, Yes/No-style confirmation. Adjustable button size and read-aloud toggle (on by default).
+- No typing required by the patient and no response deadline. Clear BACK/HOME, Yes/No-style confirmation, configurable post-navigation tap lockout (default 1 second), and optional hold-to-select.
 - Microphone capture requires `localhost` or HTTPS (browser secure context).
 - Works without AI and without network beyond local app; local STT and TTS use on-device/local resources, never cloud STT.
 

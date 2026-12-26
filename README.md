@@ -5,7 +5,7 @@ Simple tablet communication tool for a person who cannot speak and has very limi
 ## What it is
 Heard is an experimental concept prototype (not medically validated) for communicating with family. The home screen starts with two large choices: Standard buttons and Conversational. Caregivers can edit, reorder, hide, restore, and add top-level and sub-buttons in the Buttons settings; built-ins are hidden rather than deleted. Existing custom buttons/settings migrate locally, and no more than four communication choices are shown at once. Confirmed messages are read aloud by default. Family can speak a question into the tablet; a local/offline speech-to-text service transcribes it and Ollama generates three answer possibilities (affirmative, negative, and uncertain) that the person can regenerate, tap, and confirm. No nurse dashboard in this MVP; that can be added later.
 
-Caregiver controls (language, size, Buttons, and Reset) are revealed by pressing and holding the Heard icon. Reset requires confirmation in the app.
+Caregiver controls (language, size, Buttons, Reset, and tap-safety settings) are revealed by pressing and holding the Heard icon. Reset requires confirmation in the app. A one-second tap lockout follows screen changes by default; caregivers can adjust or disable it and optionally require a button hold. There is no response deadline.
 
 ## Stack
 - Frontend: React + TypeScript + Vite + Tailwind CSS + Lucide icons

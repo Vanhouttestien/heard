@@ -68,6 +68,8 @@ export const UI: Record<string, LocalizedString> = {
   },
   confirmReset: { en: 'Yes, reset', nl: 'Ja, resetten', sv: 'Ja, återställ' },
   cancel: { en: 'Cancel', nl: 'Annuleren', sv: 'Avbryt' },
+  tapDelay: { en: 'Tap delay after screen change', nl: 'Tikvertraging na schermwisseling', sv: 'Tryckfördröjning efter skärmbyte' },
+  holdToSelect: { en: 'Hold a button to select', nl: 'Houd een knop ingedrukt om te kiezen', sv: 'Håll en knapp nedtryckt för att välja' },
   nothingSelected: { en: 'No saved choices yet.', nl: 'Nog geen opgeslagen keuzes.', sv: 'Inga sparade val ännu.' },
   adaptedOrder: {
     en: 'Button order is adapted to your previous choices.',
