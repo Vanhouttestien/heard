@@ -21,3 +21,22 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+@media (max-height: 650px) {
+  .patient-main { padding: 0.75rem; }
+  .patient-navigation button { padding-block: 0.625rem; }
+  .patient-screen-title { margin-bottom: 0.75rem; }
+  .patient-choice { padding: 0.75rem; }
+  .patient-pagination { margin-top: 0.5rem; }
+  .patient-message-card { padding: 0.75rem; margin-bottom: 0.5rem; }
+  .patient-question-card { padding: 0.75rem; }
+  .patient-question-intro { margin-bottom: 0.5rem; }
+  .patient-question-controls { gap: 0.5rem; margin-bottom: 0.75rem; }
+  .patient-question-input { padding: 0.5rem; font-size: 1.25rem; margin-bottom: 0.5rem; }
+  .patient-answer-options { gap: 0.5rem; margin-bottom: 0.5rem; }
+  .patient-answer-choice { min-height: 4rem; }
+  .patient-regenerate { min-height: 3.5rem; }
+  .patient-confirm-card > div { padding: 0.75rem; }
+  .patient-done-card { padding: 1rem; }
+  .patient-done-card .patient-message-card { margin-bottom: 0.75rem; }
+}

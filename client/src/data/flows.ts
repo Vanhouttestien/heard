@@ -146,7 +146,6 @@ export const UI: Record<string, LocalizedString> = {
     sv: 'Redigera, ordna om, dölj, återställ eller lägg till knappar. Standardknappar tas aldrig bort. Sparat på denna surfplatta.'
   },
   editStandardButtons: { en: 'Edit standard buttons', nl: 'Standaardknoppen bewerken', sv: 'Redigera standardknappar' },
-  maxButtons: { en: 'Up to four buttons can be shown at a time.', nl: 'Er kunnen maximaal vier knoppen tegelijk worden getoond.', sv: 'Högst fyra knappar kan visas samtidigt.' },
   hide: { en: 'Hide', nl: 'Verberg', sv: 'Dölj' },
   show: { en: 'Show', nl: 'Toon', sv: 'Visa' },
   addButton: { en: 'Add a button', nl: 'Voeg een knop toe', sv: 'Lägg till en knapp' },

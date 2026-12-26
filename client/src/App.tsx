@@ -526,8 +526,8 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-calm-50 text-calm-900" style={{ fontSize: `${16 * textScale}px` }}>
-      <header className="relative flex items-center justify-between gap-3 px-4 py-3 bg-white/80 border-b border-slate-200">
+    <div className={`${view === 'patient' ? 'h-[100dvh] overflow-hidden flex flex-col' : 'min-h-screen'} bg-calm-50 text-calm-900`} style={{ fontSize: `${16 * textScale}px` }}>
+      <header className="relative flex shrink-0 items-center justify-between gap-3 px-4 py-3 bg-white/80 border-b border-slate-200">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -587,7 +587,7 @@ export function App() {
       )}
 
       <main
-        className="max-w-6xl mx-auto p-4 md:p-6"
+        className={`w-full max-w-6xl mx-auto p-3 md:p-6 ${view === 'patient' ? 'patient-main min-h-0 flex-1 overflow-hidden flex flex-col' : ''}`}
         onClickCapture={handlePatientClickCapture}
         onPointerDownCapture={startHoldSelection}
         onPointerUpCapture={stopHoldSelection}
@@ -597,8 +597,8 @@ export function App() {
         {view === 'customize' ? (
           <CustomizeScreen lang={lang} buttons={buttons} setButtons={setButtons} onDone={goHome} />
         ) : (
-          <>
-            <div className="flex items-center justify-between gap-3 mb-5">
+          <div className="min-h-0 flex-1 overflow-hidden flex flex-col">
+            <div className="patient-navigation mb-3 flex shrink-0 items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button onClick={handleBack} disabled={screen.name === 'home'} className={`px-5 py-4 rounded-2xl border-2 text-lg font-semibold flex items-center gap-2 min-w-[120px] ${screen.name !== 'home' ? 'bg-white border-slate-300 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400'}`}>
                   <ArrowLeft size={24} /> {t(UI.back, lang)}
@@ -614,33 +614,35 @@ export function App() {
               )}
             </div>
 
-            {screen.name === 'home' && <HomeScreen lang={lang} buttons={childrenOf(buttons, null)} onActivate={activateButton} />}
-            {screen.name === 'menu' && (
-              <MenuScreen lang={lang} button={buttons.find((item) => item.id === screen.buttonId)} buttons={childrenOf(buttons, screen.buttonId)} onActivate={activateButton} />
-            )}
-            {screen.name === 'flow' && <FlowScreen lang={lang} categoryId={screen.categoryId} nodeId={screen.nodeId} suggestions={suggestions} onSelect={handleSelectOption} onSelectSuggestion={handleSelectSuggestion} />}
-            {screen.name === 'clarify' && <ClarifyScreen lang={lang} message={screen.message} suggestions={suggestions} onEndorse={handleEndorseSuggestion} onSendAsIs={handleConfirmClarification} />}
-            {screen.name === 'question' && screen.step === 'capture' && (
-              <QuestionCaptureScreen
-                lang={lang}
-                value={questionInput}
-                recording={recording}
-                transcribing={transcribing}
-                error={sttError}
-                inputRef={questionInputRef}
-                onChange={setQuestionInput}
-                onStart={handleStartListening}
-                onStop={handleStopListening}
-                onTypeInstead={() => { setSttError(null); questionInputRef.current?.focus(); }}
-                onContinue={handleQuestionContinue}
-              />
-            )}
-            {screen.name === 'question' && screen.step === 'answers' && (
-              <QuestionAnswersScreen lang={lang} question={screen.question} options={screen.options} onPick={handlePickAnswer} onRegenerate={handleRegenerateAnswers} />
-            )}
-            {screen.name === 'confirm' && <ConfirmScreen lang={lang} message={screen.message} onConfirm={confirmMessage} onEdit={handleBack} />}
-            {screen.name === 'done' && <DoneScreen lang={lang} record={screen.record} speechOn={speechOn} ttsSupported={ttsSupported} onHome={goHome} onRepeat={() => speak(screen.record.message, screen.record.lang)} />}
-          </>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {screen.name === 'home' && <HomeScreen lang={lang} buttons={childrenOf(buttons, null)} onActivate={activateButton} />}
+              {screen.name === 'menu' && (
+                <MenuScreen lang={lang} button={buttons.find((item) => item.id === screen.buttonId)} buttons={childrenOf(buttons, screen.buttonId)} onActivate={activateButton} />
+              )}
+              {screen.name === 'flow' && <FlowScreen lang={lang} categoryId={screen.categoryId} nodeId={screen.nodeId} suggestions={suggestions} onSelect={handleSelectOption} onSelectSuggestion={handleSelectSuggestion} />}
+              {screen.name === 'clarify' && <ClarifyScreen lang={lang} message={screen.message} suggestions={suggestions} onEndorse={handleEndorseSuggestion} onSendAsIs={handleConfirmClarification} />}
+              {screen.name === 'question' && screen.step === 'capture' && (
+                <QuestionCaptureScreen
+                  lang={lang}
+                  value={questionInput}
+                  recording={recording}
+                  transcribing={transcribing}
+                  error={sttError}
+                  inputRef={questionInputRef}
+                  onChange={setQuestionInput}
+                  onStart={handleStartListening}
+                  onStop={handleStopListening}
+                  onTypeInstead={() => { setSttError(null); questionInputRef.current?.focus(); }}
+                  onContinue={handleQuestionContinue}
+                />
+              )}
+              {screen.name === 'question' && screen.step === 'answers' && (
+                <QuestionAnswersScreen lang={lang} question={screen.question} options={screen.options} onPick={handlePickAnswer} onRegenerate={handleRegenerateAnswers} />
+              )}
+              {screen.name === 'confirm' && <ConfirmScreen lang={lang} message={screen.message} onConfirm={confirmMessage} onEdit={handleBack} />}
+              {screen.name === 'done' && <DoneScreen lang={lang} record={screen.record} speechOn={speechOn} ttsSupported={ttsSupported} onHome={goHome} onRepeat={() => speak(screen.record.message, screen.record.lang)} />}
+            </div>
+          </div>
         )}
       </main>
       {resetConfirmOpen && (
@@ -676,7 +678,7 @@ function ButtonList({ lang, title, buttons, onActivate }: { lang: Lang; title: s
 
   return (
     <div>
-      <h2 className="text-3xl md:text-4xl font-bold text-calm-900 mb-6">{title}</h2>
+      <h2 className="patient-screen-title text-3xl md:text-4xl font-bold text-calm-900 mb-6">{title}</h2>
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-slate-200 bg-white p-6 text-lg text-slate-600">{t(UI.noButtons, lang)}</p>
       ) : (
@@ -687,7 +689,7 @@ function ButtonList({ lang, title, buttons, onActivate }: { lang: Lang; title: s
               : button.action === 'question' ? Mic : MessageCircleMore;
             return (
               <button key={button.id} onClick={() => onActivate(button)}
-                className={`min-h-[180px] rounded-3xl border-2 p-6 md:p-8 text-left shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between ${category?.color ?? 'border-calm-300 bg-white text-calm-900'}`}>
+                className={`patient-choice min-h-[clamp(5rem,24vh,11.25rem)] rounded-3xl border-2 p-5 md:p-8 text-left shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between ${category?.color ?? 'border-calm-300 bg-white text-calm-900'}`}>
                 <Icon size={44} />
                 <div className="text-2xl md:text-3xl font-bold leading-snug">{t(button.label, lang)}</div>
               </button>
@@ -696,7 +698,7 @@ function ButtonList({ lang, title, buttons, onActivate }: { lang: Lang; title: s
         </div>
       )}
       {pageCount > 1 && (
-        <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="patient-pagination mt-4 flex items-center justify-between gap-3">
           <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="min-h-[56px] rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold disabled:opacity-40">
             {t(UI.previousPage, lang)}
           </button>
@@ -713,31 +715,48 @@ function ButtonList({ lang, title, buttons, onActivate }: { lang: Lang; title: s
 function FlowScreen({ lang, categoryId, nodeId, suggestions, onSelect, onSelectSuggestion }: { lang: Lang; categoryId: CategoryId; nodeId: string; suggestions: Suggestion[]; onSelect: (optionId: string) => void; onSelectSuggestion: (label: string) => void }) {
   const cat = getCategory(categoryId);
   const node = getNode(nodeId);
-  const options = node.options.slice(0, 4);
-  const existing = new Set(options.map((o) => t(o.label, lang).toLowerCase()));
-  const aiButtons = suggestions
-    .filter((s) => !existing.has(s.label.toLowerCase()))
-    .slice(0, Math.max(0, 4 - options.length));
+  const existing = new Set(node.options.map((option) => t(option.label, lang).toLowerCase()));
+  const choices = [
+    ...node.options.map((option) => ({ kind: 'option' as const, option })),
+    ...suggestions.filter((suggestion) => !existing.has(suggestion.label.toLowerCase()))
+      .map((suggestion) => ({ kind: 'suggestion' as const, suggestion })),
+  ];
+  const [page, setPage] = useState(0);
+  const pageSize = 4;
+  const pageCount = Math.max(1, Math.ceil(choices.length / pageSize));
+  const visible = choices.slice(page * pageSize, (page + 1) * pageSize);
+  useEffect(() => setPage(0), [nodeId]);
+  useEffect(() => setPage((current) => Math.min(current, pageCount - 1)), [pageCount]);
 
   return (
     <div>
       <div className="mb-3 text-slate-600 text-lg">{t(cat.label, lang)}</div>
-      <h2 className="text-3xl md:text-4xl font-bold text-calm-900 mb-6">{t(node.prompt, lang)}</h2>
+      <h2 className="patient-screen-title text-3xl md:text-4xl font-bold text-calm-900 mb-6">{t(node.prompt, lang)}</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        {options.map((o) => (
-          <button key={o.id} onClick={() => onSelect(o.id)}
-            className="min-h-[140px] rounded-3xl border-2 border-slate-300 bg-white p-6 text-left text-2xl md:text-3xl font-semibold text-calm-900 shadow-sm hover:border-calm-700 hover:shadow-md">
-            {t(o.label, lang)}
+        {visible.map((choice) => choice.kind === 'option' ? (
+          <button key={choice.option.id} onClick={() => onSelect(choice.option.id)}
+            className="patient-choice min-h-[clamp(5rem,18vh,8.75rem)] rounded-3xl border-2 border-slate-300 bg-white p-6 text-left text-2xl md:text-3xl font-semibold text-calm-900 shadow-sm hover:border-calm-700 hover:shadow-md">
+            {t(choice.option.label, lang)}
           </button>
-        ))}
-        {aiButtons.map((s, i) => (
-          <button key={`ai-${i}`} onClick={() => onSelectSuggestion(s.label)}
-            className="min-h-[140px] rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-6 text-left shadow-sm hover:border-emerald-600">
+        ) : (
+          <button key={`ai-${choice.suggestion.label}`} onClick={() => onSelectSuggestion(choice.suggestion.label)}
+            className="patient-choice min-h-[clamp(5rem,18vh,8.75rem)] rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-6 text-left shadow-sm hover:border-emerald-600">
             <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
-            <div className="text-2xl md:text-3xl font-semibold text-emerald-950">{s.label}</div>
+            <div className="text-2xl md:text-3xl font-semibold text-emerald-950">{choice.suggestion.label}</div>
           </button>
         ))}
       </div>
+      {pageCount > 1 && (
+        <div className="patient-pagination mt-4 flex items-center justify-between gap-3">
+          <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="min-h-[56px] rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold disabled:opacity-40">
+            {t(UI.previousPage, lang)}
+          </button>
+          <span className="text-slate-600">{page + 1} / {pageCount}</span>
+          <button onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))} disabled={page >= pageCount - 1} className="min-h-[56px] rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold disabled:opacity-40">
+            {t(UI.nextPage, lang)}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -745,7 +764,7 @@ function FlowScreen({ lang, categoryId, nodeId, suggestions, onSelect, onSelectS
 function ClarifyScreen({ lang, message, suggestions, onEndorse, onSendAsIs }: { lang: Lang; message: string; suggestions: Suggestion[]; onEndorse: (label: string) => void; onSendAsIs: () => void }) {
   return (
     <div>
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 mb-5">
+      <div className="patient-message-card bg-white rounded-3xl border border-slate-200 p-6 mb-5">
         <div className="text-slate-600 text-lg mb-2">{t(UI.messageForFamily, lang)}</div>
         <p className="text-2xl font-semibold text-calm-900 leading-relaxed">{message}</p>
       </div>
@@ -754,14 +773,14 @@ function ClarifyScreen({ lang, message, suggestions, onEndorse, onSendAsIs }: { 
       <div className="grid sm:grid-cols-2 gap-4">
         {suggestions.slice(0, 3).map((s, i) => (
           <button key={i} onClick={() => onEndorse(s.label)}
-            className="min-h-[120px] rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-6 text-left hover:border-emerald-600 shadow-sm">
+            className="patient-choice min-h-[clamp(5rem,15vh,7.5rem)] rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-5 text-left hover:border-emerald-600 shadow-sm">
             <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
             <div className="text-2xl font-semibold text-emerald-950">{s.label}</div>
             {s.reason && <div className="text-sm text-emerald-800 mt-2">{s.reason}</div>}
           </button>
         ))}
       </div>
-      <button onClick={onSendAsIs} className="mt-6 w-full min-h-[96px] rounded-2xl bg-white text-slate-800 text-xl font-semibold border-2 border-slate-300 flex items-center justify-center gap-3">
+      <button onClick={onSendAsIs} className="patient-regenerate mt-3 w-full min-h-[clamp(3.5rem,12vh,6rem)] rounded-2xl bg-white text-slate-800 text-xl font-semibold border-2 border-slate-300 flex items-center justify-center gap-3">
         <XCircle size={26} /> {t(UI.clarifySendAsIs, lang)}
       </button>
       <p className="text-sm text-slate-600 mt-4">{t(UI.clarifyBasedOn, lang)}</p>
@@ -784,23 +803,23 @@ function QuestionCaptureScreen({ lang, value, recording, transcribing, error, in
 }) {
   const mic = isMicAvailable();
   return (
-    <div className="max-w-4xl mx-auto bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-      <h2 className="text-3xl md:text-4xl font-bold text-calm-900 mb-2">{t(UI.questionTitle, lang)}</h2>
-      <p className="text-slate-600 mb-6">{t(UI.questionIntro, lang)}</p>
+    <div className="patient-question-card max-w-4xl mx-auto bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+      <h2 className="patient-screen-title text-3xl md:text-4xl font-bold text-calm-900 mb-2">{t(UI.questionTitle, lang)}</h2>
+      <p className="patient-question-intro text-slate-600 mb-6">{t(UI.questionIntro, lang)}</p>
 
       {error && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 mb-5 text-base">{error}</div>
       )}
 
-      <div className="grid sm:grid-cols-2 gap-4 mb-6">
+      <div className="patient-question-controls grid sm:grid-cols-2 gap-4 mb-6">
         {!mic.ok && (
           <div className="text-sm text-amber-800 sm:col-span-2">{t(mic.reason === 'insecure' ? UI.micInsecure : UI.micUnsupported, lang)}</div>
         )}
         <button onClick={recording ? onStop : onStart} disabled={transcribing || !mic.ok}
-          className={`min-h-[110px] rounded-2xl border-2 text-xl font-bold flex items-center justify-center gap-3 ${recording ? 'bg-rose-600 text-white border-rose-700' : mic.ok ? 'bg-calm-800 text-white border-calm-800' : 'bg-slate-100 text-slate-400 border-slate-200'}`}>
+          className={`min-h-[clamp(3.5rem,13vh,6.875rem)] rounded-2xl border-2 text-xl font-bold flex items-center justify-center gap-3 ${recording ? 'bg-rose-600 text-white border-rose-700' : mic.ok ? 'bg-calm-800 text-white border-calm-800' : 'bg-slate-100 text-slate-400 border-slate-200'}`}>
           {recording ? <><Square size={26} /> {t(UI.stopListening, lang)}</> : <><Mic size={28} /> {t(UI.listen, lang)}</>}
         </button>
-        <button onClick={onTypeInstead} className="min-h-[110px] rounded-2xl bg-white text-slate-800 border-2 border-slate-300 text-xl font-bold flex items-center justify-center gap-3">
+        <button onClick={onTypeInstead} className="min-h-[clamp(3.5rem,13vh,6.875rem)] rounded-2xl bg-white text-slate-800 border-2 border-slate-300 text-xl font-bold flex items-center justify-center gap-3">
           <Keyboard size={26} /> {t(UI.typeInstead, lang)}
         </button>
       </div>
@@ -813,9 +832,9 @@ function QuestionCaptureScreen({ lang, value, recording, transcribing, error, in
 
       <label className="block text-sm font-semibold text-slate-600 mb-2">{t(UI.questionLabel, lang)}</label>
       <textarea ref={inputRef} value={value} onChange={(e) => onChange(e.target.value)} rows={2} placeholder={t(UI.questionPlaceholder, lang)}
-        className="w-full rounded-2xl border-2 border-slate-300 p-4 text-2xl font-medium text-calm-900 mb-5" />
+        className="patient-question-input w-full rounded-2xl border-2 border-slate-300 p-3 text-2xl font-medium text-calm-900 mb-3" />
       <button onClick={onContinue} disabled={value.trim().length < 2}
-        className={`w-full min-h-[96px] rounded-2xl text-2xl font-bold flex items-center justify-center gap-3 ${value.trim().length >= 2 ? 'bg-emerald-700 text-white border-2 border-emerald-800' : 'bg-slate-100 text-slate-400 border-2 border-slate-200'}`}>
+        className={`patient-regenerate w-full min-h-[clamp(3.5rem,12vh,6rem)] rounded-2xl text-2xl font-bold flex items-center justify-center gap-3 ${value.trim().length >= 2 ? 'bg-emerald-700 text-white border-2 border-emerald-800' : 'bg-slate-100 text-slate-400 border-2 border-slate-200'}`}>
         {t(UI.continue, lang)}
       </button>
     </div>
@@ -825,19 +844,19 @@ function QuestionCaptureScreen({ lang, value, recording, transcribing, error, in
 function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }: { lang: Lang; question: string; options: AnswerOption[]; onPick: (label: string) => void; onRegenerate: () => void }) {
   return (
     <div>
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 mb-5">
+      <div className="patient-message-card bg-white rounded-3xl border border-slate-200 p-5 mb-5">
         <div className="text-sm uppercase tracking-wide text-slate-500 mb-1">{t(UI.questionLabel, lang)}</div>
         <p className="text-xl font-semibold text-calm-900">“{question}”</p>
       </div>
-      <h2 className="text-3xl font-bold text-calm-900 mb-1">{t(UI.answerOptionsTitle, lang)}</h2>
-      <p className="text-slate-600 mb-5">{t(UI.answerOptionsIntro, lang)}</p>
+      <h2 className="patient-screen-title text-3xl font-bold text-calm-900 mb-1">{t(UI.answerOptionsTitle, lang)}</h2>
+      <p className="patient-question-intro text-slate-600 mb-5">{t(UI.answerOptionsIntro, lang)}</p>
       {options.length === 0 ? (
         <div className="flex items-center gap-2 text-slate-600"><Loader2 size={20} className="animate-spin" /> ...</div>
       ) : (
-        <div className="grid sm:grid-cols-2 gap-4 mb-4">
+        <div className="patient-answer-options grid sm:grid-cols-2 gap-4 mb-4">
           {options.map((o, i) => (
             <button key={`${o.label}-${i}`} onClick={() => onPick(o.label)}
-              className={`min-h-[130px] rounded-3xl border-2 p-6 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
+              className={`patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 p-5 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
               {o.source === 'ai' && (
                 <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
               )}
@@ -847,7 +866,7 @@ function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }
           ))}
         </div>
       )}
-      <button onClick={onRegenerate} disabled={options.length === 0} className="w-full min-h-[96px] rounded-2xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-50">
+      <button onClick={onRegenerate} disabled={options.length === 0} className="patient-regenerate w-full min-h-[clamp(3.5rem,12vh,6rem)] rounded-2xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-50">
         <RefreshCw size={24} /> {options.length === 0 ? t(UI.regeneratingAnswers, lang) : t(UI.regenerateAnswers, lang)}
       </button>
     </div>
@@ -856,18 +875,18 @@ function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }
 
 function ConfirmScreen({ lang, message, onConfirm, onEdit }: { lang: Lang; message: string; onConfirm: () => void; onEdit: () => void }) {
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="patient-confirm-card max-w-4xl mx-auto">
       <div className="bg-white rounded-3xl border-2 border-slate-200 p-8 shadow-sm">
-        <h2 className="text-3xl md:text-4xl font-bold text-calm-900 mb-6">{t(UI.confirmTitle, lang)}</h2>
-        <div className="rounded-2xl p-6 border-2 bg-calm-50 border-calm-100 mb-6">
+        <h2 className="patient-screen-title text-3xl md:text-4xl font-bold text-calm-900 mb-6">{t(UI.confirmTitle, lang)}</h2>
+        <div className="patient-message-card rounded-2xl p-6 border-2 bg-calm-50 border-calm-100 mb-6">
           <div className="text-sm uppercase tracking-wide text-slate-500 mb-2">{t(UI.messageForFamily, lang)}</div>
           <p className="text-3xl md:text-4xl leading-relaxed text-calm-900 font-semibold">{message}</p>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
-          <button onClick={onConfirm} className="min-h-[110px] rounded-2xl bg-emerald-700 text-white text-2xl font-bold border-2 border-emerald-800 flex items-center justify-center gap-3">
+          <button onClick={onConfirm} className="patient-choice min-h-[clamp(3.5rem,13vh,6.875rem)] rounded-2xl bg-emerald-700 text-white text-2xl font-bold border-2 border-emerald-800 flex items-center justify-center gap-3">
             <CheckCircle2 size={32} /> {t(UI.confirmSend, lang)}
           </button>
-          <button onClick={onEdit} className="min-h-[110px] rounded-2xl bg-white text-slate-800 text-2xl font-bold border-2 border-slate-300 flex items-center justify-center gap-3">
+          <button onClick={onEdit} className="patient-choice min-h-[clamp(3.5rem,13vh,6.875rem)] rounded-2xl bg-white text-slate-800 text-2xl font-bold border-2 border-slate-300 flex items-center justify-center gap-3">
             <XCircle size={32} /> {t(UI.confirmEdit, lang)}
           </button>
         </div>
@@ -879,19 +898,19 @@ function ConfirmScreen({ lang, message, onConfirm, onEdit }: { lang: Lang; messa
 function DoneScreen({ lang, record, speechOn, ttsSupported, onHome, onRepeat }: { lang: Lang; record: MessageRecord; speechOn: boolean; ttsSupported: boolean; onHome: () => void; onRepeat: () => void }) {
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="rounded-3xl border-2 bg-emerald-50 border-emerald-300 p-8">
+      <div className="patient-done-card rounded-3xl border-2 bg-emerald-50 border-emerald-300 p-8">
         <div className="flex items-center gap-3 mb-4">
           <CheckCircle2 size={36} className="text-emerald-700" />
           <h2 className="text-3xl font-bold text-calm-900">{t(UI.confirmedMessage, lang)}</h2>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 mb-6">
+        <div className="patient-message-card bg-white rounded-2xl border border-slate-200 p-6 mb-6">
           <div className="text-sm uppercase tracking-wide text-slate-500 mb-2">{t(UI.messageForFamily, lang)}</div>
           <p className="text-3xl md:text-4xl text-calm-900 font-semibold leading-relaxed">{record.message}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button onClick={onHome} className="px-6 py-4 rounded-2xl bg-calm-800 text-white text-xl font-semibold">{t(UI.home, lang)}</button>
+          <button onClick={onHome} className="patient-choice px-6 py-4 rounded-2xl bg-calm-800 text-white text-xl font-semibold">{t(UI.home, lang)}</button>
           {speechOn && ttsSupported && (
-            <button onClick={onRepeat} className="px-6 py-4 rounded-2xl bg-white border-2 border-emerald-300 text-emerald-900 text-xl font-semibold flex items-center gap-2">
+            <button onClick={onRepeat} className="patient-choice px-6 py-4 rounded-2xl bg-white border-2 border-emerald-300 text-emerald-900 text-xl font-semibold flex items-center gap-2">
               <Volume2 size={22} /> {t(UI.repeat, lang)}
             </button>
           )}
@@ -906,8 +925,6 @@ function CustomizeScreen({ lang, buttons, setButtons, onDone }: { lang: Lang; bu
   const [newKind, setNewKind] = useState<'message' | 'menu'>('message');
   const [newLabel, setNewLabel] = useState('');
   const [newMessage, setNewMessage] = useState('');
-  const selectedParent = buttons.find((button) => button.id === parentId);
-  const atButtonLimit = selectedParent?.action === 'category' && childrenOf(buttons, selectedParent.id).length >= 4;
 
   function updateButton(id: string, field: 'label' | 'message', value: string) {
     setButtons(buttons.map((button) => {
@@ -944,7 +961,7 @@ function CustomizeScreen({ lang, buttons, setButtons, onDone }: { lang: Lang; bu
 
   function addButton() {
     const text = newLabel.trim();
-    if (!text || atButtonLimit) return;
+    if (!text) return;
     const parent = buttons.find((button) => button.id === parentId);
     const id = `custom:${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const isMenu = newKind === 'menu' && (!parent || parent.action === 'menu');
@@ -1029,8 +1046,7 @@ function CustomizeScreen({ lang, buttons, setButtons, onDone }: { lang: Lang; bu
             <input value={newMessage} onChange={(event) => setNewMessage(event.target.value)} className="w-full rounded-xl border-2 border-slate-300 p-3 text-lg mb-4" />
           </>
         )}
-        {atButtonLimit && <p className="mb-3 text-amber-800">{t(UI.maxButtons, lang)}</p>}
-        <button onClick={addButton} disabled={!newLabel.trim() || atButtonLimit} className={`px-5 py-3 rounded-xl font-semibold flex items-center gap-2 ${newLabel.trim() && !atButtonLimit ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-400'}`}>
+        <button onClick={addButton} disabled={!newLabel.trim()} className={`px-5 py-3 rounded-xl font-semibold flex items-center gap-2 ${newLabel.trim() ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-400'}`}>
           <Plus size={20} /> {t(parentId ? UI.addSubButton : UI.addButton, lang)}
         </button>
       </section>
