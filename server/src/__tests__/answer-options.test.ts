@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { fallbackAnswerOptions } from '../ai/ollama.js';
+import { describe, it, expect, vi } from 'vitest';
+import { fallbackAnswerOptions, getAnswerOptions } from '../ai/ollama.js';
 import { AnswerOptionsRequestSchema, AnswerOptionsResponseSchema } from '../ai/schema.js';
 
 const baseRequest = {
@@ -42,5 +42,37 @@ describe('answer options', () => {
   it('uses localized standard answers supplied by the client', () => {
     expect(fallbackAnswerOptions({ ...baseRequest, lang: 'nl', fixedOptions: ['Ja', 'Nee', 'Niet zeker'] }).options[0].label).toBe('Ja');
     expect(fallbackAnswerOptions({ ...baseRequest, lang: 'sv', fixedOptions: ['Ja', 'Nej', 'Osäker'] }).options[0].label).toBe('Ja');
+  });
+
+  it.each([
+    { lang: 'en' as const, language: 'English', otherLanguages: 'Dutch or Swedish', fixedOptions: ['Yes', 'No', 'Not sure'] },
+    { lang: 'nl' as const, language: 'Dutch', otherLanguages: 'English or Swedish', fixedOptions: ['Ja', 'Nee', 'Niet zeker'] },
+    { lang: 'sv' as const, language: 'Swedish', otherLanguages: 'English or Dutch', fixedOptions: ['Ja', 'Nej', 'Osäker'] },
+  ])('asks Ollama for answers only in $language', async ({ lang, language, otherLanguages, fixedOptions }) => {
+    let prompt = '';
+    vi.stubGlobal('fetch', async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const request = JSON.parse(String(init?.body)) as { messages: { content: string }[] };
+      prompt = request.messages[1].content;
+      return new Response(JSON.stringify({
+        message: {
+          content: JSON.stringify({
+            options: fixedOptions.map((label, index) => ({
+              label,
+              reason: label,
+              intent: ['affirmative', 'negative', 'uncertain'][index],
+            })),
+          }),
+        },
+      }), { status: 200 });
+    });
+
+    try {
+      await getAnswerOptions({ ...baseRequest, lang, fixedOptions });
+      expect(prompt).toContain(`Selected response language: ${language} (locale ${lang}).`);
+      expect(prompt).toContain(`do not answer in ${otherLanguages} or any other language`);
+      expect(prompt).toContain(`Check that every label and reason is in ${language}`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -50,7 +50,7 @@ Uses Ollama chat endpoint with structured JSON output, low temperature, timeout.
 - Communication assistant only, not medical. No diagnosis, clinical interpretation, or medical advice.
 - Never assume meaning; never turn a suggestion into a confirmed message.
 - Only use explicitly selected info or stored confirmed history.
-- For a family question, generate exactly three possibilities representing affirmative, negative, and uncertain answers; never answer on the person's behalf and never store the question or audio. A regenerate control requests a new set.
+- For a family question, generate exactly three possibilities in the selected language, representing affirmative, negative, and uncertain answers; never answer on the person's behalf and never store the question or audio. An Other choice requests a new set.
 - If unclear, suggest simple clarification questions. Never suggest silence means no.
 - Never delay or replace communication with family/caregivers.
 - Distinguish confirmed selections vs historical preferences vs AI-generated suggestions. AI must not silently update history.

@@ -127,7 +127,7 @@ export const UI: Record<string, LocalizedString> = {
   yes: { en: 'Yes', nl: 'Ja', sv: 'Ja' },
   no: { en: 'No', nl: 'Nee', sv: 'Nej' },
   notSure: { en: 'Not sure', nl: 'Niet zeker', sv: 'Osäker' },
-  regenerateAnswers: { en: 'Regenerate answers', nl: 'Antwoorden opnieuw genereren', sv: 'Skapa nya svar' },
+  otherAnswer: { en: 'Other', nl: 'Anders', sv: 'Annat' },
   regeneratingAnswers: { en: 'Generating answers...', nl: 'Antwoorden genereren...', sv: 'Skapar svar...' },
   questionCategoryLabel: { en: 'Family question', nl: 'Vraag van familie', sv: 'Familjefråga' },
   speechOn: { en: 'Speech on', nl: 'Voorlezen aan', sv: 'Uppläsning på' },

@@ -850,25 +850,28 @@ function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }
       </div>
       <h2 className="patient-screen-title text-3xl font-bold text-calm-900 mb-1">{t(UI.answerOptionsTitle, lang)}</h2>
       <p className="patient-question-intro text-slate-600 mb-5">{t(UI.answerOptionsIntro, lang)}</p>
-      {options.length === 0 ? (
-        <div className="flex items-center gap-2 text-slate-600"><Loader2 size={20} className="animate-spin" /> ...</div>
-      ) : (
-        <div className="patient-answer-options grid sm:grid-cols-2 gap-4 mb-4">
-          {options.map((o, i) => (
-            <button key={`${o.label}-${i}`} onClick={() => onPick(o.label)}
-              className={`patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 p-5 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
-              {o.source === 'ai' && (
-                <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
-              )}
-              <div className="text-2xl font-semibold text-calm-900">{o.label}</div>
-              {o.reason && <div className="text-sm text-slate-600 mt-2">{o.reason}</div>}
-            </button>
-          ))}
-        </div>
-      )}
-      <button onClick={onRegenerate} disabled={options.length === 0} className="patient-regenerate w-full min-h-[clamp(3.5rem,12vh,6rem)] rounded-2xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-50">
-        <RefreshCw size={24} /> {options.length === 0 ? t(UI.regeneratingAnswers, lang) : t(UI.regenerateAnswers, lang)}
-      </button>
+      <div className="patient-answer-options grid sm:grid-cols-2 gap-4 mb-4">
+        {options.length === 0 && (
+          <div className="col-span-full flex items-center gap-2 text-slate-600">
+            <Loader2 size={20} className="animate-spin" /> {t(UI.regeneratingAnswers, lang)}
+          </div>
+        )}
+        {options.map((o, i) => (
+          <button key={`${o.label}-${i}`} onClick={() => onPick(o.label)}
+            className={`patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 p-5 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
+            {o.source === 'ai' && (
+              <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
+            )}
+            <div className="text-2xl font-semibold text-calm-900">{o.label}</div>
+            {o.reason && <div className="text-sm text-slate-600 mt-2">{o.reason}</div>}
+          </button>
+        ))}
+        <button onClick={onRegenerate} disabled={options.length === 0}
+          className="patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-60">
+          {options.length === 0 ? <Loader2 size={24} className="animate-spin" /> : <RefreshCw size={24} />}
+          {options.length === 0 ? t(UI.regeneratingAnswers, lang) : t(UI.otherAnswer, lang)}
+        </button>
+      </div>
     </div>
   );
 }

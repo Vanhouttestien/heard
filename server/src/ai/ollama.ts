@@ -255,6 +255,13 @@ const ANSWER_REASONS: Record<'en' | 'nl' | 'sv', string> = {
 
 export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<AnswerOptionsResponse> {
   const parsed = AnswerOptionsRequestSchema.parse(input);
+  const languageNames: Record<AnswerOptionsRequest['lang'], string> = {
+    en: 'English',
+    nl: 'Dutch',
+    sv: 'Swedish',
+  };
+  const languageName = languageNames[parsed.lang];
+  const otherLanguages = Object.values(languageNames).filter((name) => name !== languageName);
   const historyLines = (parsed.confirmedHistory || [])
     .map((h) => `${h.categoryLabel}: ${h.optionLabels.slice(0, 6).join(', ')}`)
     .join(' ; ');
@@ -264,7 +271,7 @@ export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<Ans
 
   const prompt = `Task: A family member asked a spoken question to a person who cannot speak. Generate exactly three short answer possibilities for the person to choose from.
 Question: ${parsed.question}
-Language: ${parsed.lang} (all labels and reasons must be in this language).
+Selected response language: ${languageName} (locale ${parsed.lang}).
 The three answer intents to cover are: affirmative (${parsed.fixedOptions[0]}), negative (${parsed.fixedOptions[1]}), and uncertain (${parsed.fixedOptions[2]}). Word these naturally for this question while preserving each intent.
 Previously CONFIRMED choices (context only): ${historyLines || 'none'}
 Available categories and options (context only): ${categoryLines || 'none'}
@@ -276,6 +283,9 @@ Rules:
 - Never assume what the person means or answer on their behalf; these are only possibilities for them to choose.
 - Never provide medical advice, diagnosis, or clinical interpretation.
 - Keep each label short (max ~8 words).
+- Write every label and reason only in ${languageName}; do not answer in ${otherLanguages.join(' or ')} or any other language.
+- Translate useful context into ${languageName}; do not copy words from the question or context in another language unless they are proper names.
+- Check that every label and reason is in ${languageName} before returning the response.
 
 Return JSON only with exactly one option for each intent, using this schema:
 {"options":[{"label":"string","reason":"short reason","intent":"affirmative|negative|uncertain"}]}`;
