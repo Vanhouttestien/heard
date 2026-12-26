@@ -1,7 +1,7 @@
 # AGENTS.md - Heard
 
 ## Project purpose
-Heard is a simple, experimental tablet communication tool (NOT a medically validated product) for a person with very limited hand movement who cannot speak. It lets them tell family/caregivers what they need using four huge buttons, custom buttons, one-tap choices, and explicit confirmation. Confirmed messages are read aloud by default. Family can speak a question into the tablet; a local/offline speech-to-text service transcribes it and a locally hosted Ollama model generates answer possibilities that the person taps and confirms. A nurse view can be added later if needed.
+Heard is a simple, experimental tablet communication tool (NOT a medically validated product) for a person with very limited hand movement who cannot speak. The home screen has two large choices: Standard buttons and Conversational. Standard communication categories and their choices are editable in the Buttons settings, with no more than four choice buttons shown at once. Confirmed messages are read aloud by default. Family can speak a question into the tablet; a local/offline speech-to-text service transcribes it and a locally hosted Ollama model generates three answer possibilities that the person can regenerate, tap, and confirm. A nurse view can be added later if needed.
 
 ## Target users
 - Primary: a person with limited movement / unable to speak, using a tablet in landscape to communicate with family.
@@ -15,8 +15,8 @@ Heard is a simple, experimental tablet communication tool (NOT a medically valid
 
 ## Architecture (3 layers)
 ### A. Patient interface (`client/src/`)
-- Renders 4 large category buttons (Comfort, Everyday needs, Family, How I feel), "Family asks a question", and "Something else", receives selections, navigates, confirms, displays and speaks the confirmed message for family.
-- Includes a separate Buttons page to hide categories and add/remove custom buttons.
+- Renders exactly two large home choices (Standard buttons and Conversational). The standard page shows up to four editable category choices; individual flows and clarification choices are also capped at four visible choices.
+- Includes a separate Buttons page to edit, reorder, hide, restore, and add top-level or sub-buttons. Built-ins are never deleted, and custom deletion requires confirmation. Existing settings migrate locally.
 - Uses browser `speechSynthesis` for read-aloud (toggle on by default) and `MediaRecorder` only to capture family questions locally; transcription happens on the local STT server.
 - Must work fully without AI (typed question fallback, standard answer options). No typing required by the patient, no time limits.
 
@@ -26,7 +26,7 @@ Heard is a simple, experimental tablet communication tool (NOT a medically valid
 
 ### C. AI assistant (`server/src/ai/`)
 - Backend-only Ollama client and local STT client. Browser never calls Ollama or the STT engine directly.
-- Responsibilities: suggest follow-up/clarification options, generate short answer possibilities for a family question (with fixed Yes / No / Not sure), personalize category order, learn from confirmed communication patterns.
+- Responsibilities: suggest follow-up/clarification options, generate exactly three answer possibilities for a family question (affirmative, negative, and uncertain), personalize category order, learn from confirmed communication patterns.
 - `stt.ts` forwards recorded audio to a local OpenAI-compatible `/v1/audio/transcriptions` service and validates the transcript; no audio is logged or stored.
 - AI must NEVER make medical decisions or confirm messages on behalf of the person.
 
@@ -42,21 +42,21 @@ Endpoints (server):
 - `POST /api/ai/suggestions` - input: current context + confirmed selections/history; asks Ollama for follow-up or clarification options; returns strict JSON.
 - `POST /api/ai/personalization` - input: confirmed interaction history; suggests category ordering; must not infer current need. Used in MVP to adapt home button order.
 - `POST /api/ai/transcribe` - raw local audio upload; forwards to local STT service with selected language; returns transcript or `{ available: false }` so the UI offers typed input.
-- `POST /api/ai/answer-options` - input: family question + confirmed history/custom labels; returns short answer possibilities plus fixed Yes / No / Not sure.
+- `POST /api/ai/answer-options` - input: family question + confirmed history/custom labels; returns exactly three distinct short possibilities (affirmative, negative, uncertain).
 Uses Ollama chat endpoint with structured JSON output, low temperature, timeout. All AI responses validated with Zod before returning. On unreachable/invalid/timeout: safe deterministic fallback (history/custom options + fixed answers; frequency-based ordering) and a small "AI unavailable" indicator; predefined flows never block.
 
 ## AI safety rules
 - Communication assistant only, not medical. No diagnosis, clinical interpretation, or medical advice.
 - Never assume meaning; never turn a suggestion into a confirmed message.
 - Only use explicitly selected info or stored confirmed history.
-- For a family question, generate possibilities only; never answer on the person's behalf and never store the question or audio. Always offer Yes / No / Not sure.
+- For a family question, generate exactly three possibilities representing affirmative, negative, and uncertain answers; never answer on the person's behalf and never store the question or audio. A regenerate control requests a new set.
 - If unclear, suggest simple clarification questions. Never suggest silence means no.
 - Never delay or replace communication with family/caregivers.
 - Distinguish confirmed selections vs historical preferences vs AI-generated suggestions. AI must not silently update history.
 - Return only responses matching the requested JSON schema.
 
 ## Accessibility requirements
-- Tablet-first landscape. Four huge 2x2 buttons (~220px tall), high contrast, generous spacing, calm/reassuring, minimal text, simple icons.
+- Tablet-first landscape. No more than four communication choices are shown at once; the home screen starts with two huge buttons. Use high contrast, generous spacing, calm/reassuring colors, minimal text, and simple icons.
 - No typing required by the patient, no time limits. Clear BACK/HOME, Yes/No-style confirmation. Adjustable button size and read-aloud toggle (on by default).
 - Microphone capture requires `localhost` or HTTPS (browser secure context).
 - Works without AI and without network beyond local app; local STT and TTS use on-device/local resources, never cloud STT.

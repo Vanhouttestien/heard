@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   ArrowLeft, Home, Languages, MessageCircleMore, RefreshCw,
   Sparkles, CheckCircle2, XCircle, SlidersHorizontal, Plus, Trash2,
   Mic, Square, Volume2, VolumeX, Keyboard, Loader2
 } from 'lucide-react';
-import { CATEGORIES, NODES, UI, t } from './data/flows';
+import { CATEGORIES, DEFAULT_BUTTONS, NODES, UI, t } from './data/flows';
 import {
   applyEndorsedSuggestion, applySelection, buildMessage, clarificationCompose,
   createRecord, getCategory, getNode, selectionLabels, setCustomOptions, startCategory, type Selection
 } from './engine/engine';
 import { fetchAnswerOptions, fetchPersonalization, fetchSuggestions, fetchTranscribe } from './lib/api';
-import { loadCustom, saveCustom, type CustomState } from './lib/custom';
+import { childrenOf, loadButtons, moveButton, saveButtons, toCustomState } from './lib/buttons';
 import { cancelSpeech, isMicAvailable, isTtsSupported, speak, startRecording, type AudioRecorder } from './lib/speech';
 import { loadLang, loadMessages, loadSpeech, loadStats, loadTextScale, recordConfirmed, resetDemo, saveLang, saveSpeech, saveTextScale } from './lib/storage';
-import type { AnswerOption, CategoryId, Lang, MessageRecord, Suggestion } from './types';
+import type { AnswerOption, CaregiverButton, CategoryId, Lang, MessageRecord, Suggestion } from './types';
 
 type PatientScreen =
   | { name: 'home' }
+  | { name: 'menu'; buttonId: string }
   | { name: 'flow'; categoryId: CategoryId; nodeId: string; selections: Selection[] }
   | { name: 'clarify'; selections: Selection[]; message: string }
   | { name: 'question'; step: 'capture' | 'answers'; question: string; options: AnswerOption[] }
@@ -39,11 +40,13 @@ export function App() {
   const [view, setView] = useState<'patient' | 'customize'>('patient');
   const [screen, setScreen] = useState<PatientScreen>({ name: 'home' });
   const [messages, setMessages] = useState<MessageRecord[]>(loadMessages());
-  const [custom, setCustom] = useState<CustomState>(loadCustom);
+  const [buttons, setButtons] = useState<CaregiverButton[]>(loadButtons);
+  const custom = useMemo(() => toCustomState(buttons), [buttons]);
   const [learnedOrder, setLearnedOrder] = useState<string[]>(DEFAULT_ORDER);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [stats, setStats] = useState(() => loadStats());
   const [questionInput, setQuestionInput] = useState('');
+  const [answerGeneration, setAnswerGeneration] = useState(0);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [sttError, setSttError] = useState<string | null>(null);
@@ -53,18 +56,20 @@ export function App() {
   useEffect(() => { saveLang(lang); }, [lang]);
   useEffect(() => { saveTextScale(textScale); }, [textScale]);
   useEffect(() => { saveSpeech(speechOn); }, [speechOn]);
-  useEffect(() => { saveCustom(custom); setCustomOptions(custom.options); }, [custom]);
+  useEffect(() => { saveButtons(buttons); }, [buttons]);
+  const optionOrder = useMemo(() => {
+    const order: Record<string, string[]> = {};
+    for (const button of buttons) {
+      if (button.action === 'option' && button.categoryId && button.optionId && !button.hidden) {
+        (order[button.categoryId] ||= []).push(button.optionId);
+      }
+    }
+    return order;
+  }, [buttons]);
+  useEffect(() => { setCustomOptions(custom.options, custom.hiddenOptionIds, custom.standardOverrides, optionOrder); }, [custom, optionOrder]);
   useEffect(() => () => { recorderRef.current?.cancel(); cancelSpeech(); }, []);
 
   const ttsSupported = isTtsSupported();
-  const visibleCategories = useMemo(() => {
-    const hidden = new Set(custom.hiddenCategoryIds);
-    const map = new Map(CATEGORIES.map((c) => [c.id, c]));
-    const ordered = learnedOrder.map((id) => map.get(id as CategoryId)).filter((c): c is typeof CATEGORIES[number] => !!c && !hidden.has(c.id));
-    for (const c of CATEGORIES) if (!learnedOrder.includes(c.id) && !hidden.has(c.id)) ordered.push(c);
-    return ordered;
-  }, [learnedOrder, custom.hiddenCategoryIds]);
-
   const isAdapted = learnedOrder.join(',') !== DEFAULT_ORDER.join(',');
   const questionStep = screen.name === 'question' && screen.step === 'answers' ? screen.question : null;
 
@@ -109,7 +114,7 @@ export function App() {
     resetDemo();
     setMessages([]);
     setStats(loadStats());
-    setCustom({ hiddenCategoryIds: [], options: [] });
+    setButtons(DEFAULT_BUTTONS.map((button) => ({ ...button, label: { ...button.label }, message: button.message && { ...button.message } })));
     setLearnedOrder(DEFAULT_ORDER);
     setSpeechOn(true);
     setQuestionInput('');
@@ -122,15 +127,45 @@ export function App() {
     setSuggestions([]);
   }
 
-  function openSomethingElse() {
+  function openSomethingElse(button: CaregiverButton) {
     const selections: Selection[] = [{
-      nodeId: 'other.start',
-      optionId: 'not_listed',
-      inlineLabel: t(UI.somethingElse, lang),
-      inlineCompose: t(UI.somethingElseMessage, lang),
+      nodeId: `button:${button.id}`,
+      optionId: button.id,
+      inlineLabel: t(button.label, lang),
+      inlineCompose: t(button.message ?? button.label, lang),
       source: 'patient',
     }];
     setScreen({ name: 'clarify', selections, message: buildMessage('other', selections, lang) });
+  }
+
+  function openDirectMessage(button: CaregiverButton) {
+    const label = t(button.label, lang);
+    const message = t(button.message ?? button.label, lang);
+    const selections: Selection[] = [{
+      nodeId: `button:${button.id}`,
+      optionId: button.id,
+      inlineLabel: label,
+      inlineCompose: message,
+      source: 'patient',
+    }];
+    setScreen({ name: 'confirm', categoryId: 'other', selections, message });
+  }
+
+  function activateButton(button: CaregiverButton) {
+    if (button.hidden) return;
+    if (button.action === 'menu') {
+      setScreen({ name: 'menu', buttonId: button.id });
+    } else if (button.action === 'category' && button.categoryId) {
+      openCategory(button.categoryId);
+    } else if (button.action === 'question') {
+      openFamilyQuestion();
+    } else if (button.action === 'other') {
+      openSomethingElse(button);
+    } else if (button.action === 'message') {
+      openDirectMessage(button);
+    } else if (button.action === 'option' && button.categoryId && button.optionId) {
+      openCategory(button.categoryId);
+    }
   }
 
   function openFamilyQuestion() {
@@ -140,6 +175,7 @@ export function App() {
     setTranscribing(false);
     setSttError(null);
     setQuestionInput('');
+    setAnswerGeneration(0);
     cancelSpeech();
     setSuggestions([]);
     setScreen({ name: 'question', step: 'capture', question: '', options: [] });
@@ -198,6 +234,12 @@ export function App() {
     setScreen({ name: 'question', step: 'answers', question: q, options: [] });
   }
 
+  function handleRegenerateAnswers() {
+    if (screen.name !== 'question' || screen.step !== 'answers') return;
+    setScreen({ ...screen, options: [] });
+    setAnswerGeneration((generation) => generation + 1);
+  }
+
   function handlePickAnswer(label: string) {
     const selections: Selection[] = [{
       nodeId: 'question.answer',
@@ -234,6 +276,12 @@ export function App() {
 
   function handleBack() {
     if (view === 'customize') { goHome(); return; }
+    if (screen.name === 'menu') {
+      const parent = buttons.find((button) => button.id === screen.buttonId);
+      if (parent?.parentId) setScreen({ name: 'menu', buttonId: parent.parentId });
+      else goHome();
+      return;
+    }
     if (screen.name === 'question') {
       if (screen.step === 'answers') {
         setQuestionInput(screen.question);
@@ -292,15 +340,20 @@ export function App() {
       categoryLabel: entry.label,
       optionLabels: [...entry.options.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label),
     }));
-    const categoryOptions = CATEGORIES.map((c) => {
-      const customLabels = custom.options.filter((o) => o.categoryId === c.id).map((o) => o.label);
+    const categoryOptions = CATEGORIES.filter((category) => !custom.hiddenCategoryIds.includes(category.id)).map((baseCategory) => {
+      const c = getCategory(baseCategory.id);
+      const customLabels = custom.options
+        .filter((o) => o.categoryId === c.id && !custom.hiddenOptionIds.includes(`${c.id}:${o.id}`))
+        .map((o) => o.label);
       return {
         categoryId: c.id,
         categoryLabel: t(c.label, language),
         optionLabels: [
           ...Object.values(NODES)
             .filter((node) => node.id.startsWith(`${c.id}.`))
-            .flatMap((node) => node.options.map((o) => t(o.label, language))),
+            .flatMap((node) => node.options
+              .filter((o) => !custom.hiddenOptionIds.includes(`${c.id}:${o.id}`))
+              .map((o) => t(o.label, language))),
           ...customLabels,
         ],
       };
@@ -354,7 +407,7 @@ export function App() {
       if (cancelled) return;
       const options = res.options.length ? res.options : fallback;
       setScreen((prev) => prev.name === 'question' && prev.step === 'answers' && prev.question === questionStep
-        ? { ...prev, options }
+        ? { ...prev, options: options.slice(0, 3) }
         : prev);
     }).catch(() => {
       if (cancelled) return;
@@ -363,7 +416,7 @@ export function App() {
         : prev);
     });
     return () => { cancelled = true; };
-  }, [questionStep, lang, messages, custom]);
+  }, [questionStep, lang, messages, custom, answerGeneration]);
 
   useEffect(() => {
     if (screen.name === 'done' && speechOn) {
@@ -415,7 +468,7 @@ export function App() {
 
       <main className="max-w-6xl mx-auto p-4 md:p-6">
         {view === 'customize' ? (
-          <CustomizeScreen lang={lang} custom={custom} setCustom={setCustom} onDone={goHome} />
+          <CustomizeScreen lang={lang} buttons={buttons} setButtons={setButtons} onDone={goHome} />
         ) : (
           <>
             <div className="flex items-center justify-between gap-3 mb-5">
@@ -434,8 +487,11 @@ export function App() {
               )}
             </div>
 
-            {screen.name === 'home' && <HomeScreen lang={lang} categories={visibleCategories} onOpen={openCategory} onSomethingElse={openSomethingElse} onFamilyQuestion={openFamilyQuestion} />}
-            {screen.name === 'flow' && <FlowScreen lang={lang} categoryId={screen.categoryId} nodeId={screen.nodeId} optionCounts={stats.optionCounts} suggestions={suggestions} onSelect={handleSelectOption} onSelectSuggestion={handleSelectSuggestion} />}
+            {screen.name === 'home' && <HomeScreen lang={lang} buttons={childrenOf(buttons, null)} onActivate={activateButton} />}
+            {screen.name === 'menu' && (
+              <MenuScreen lang={lang} button={buttons.find((item) => item.id === screen.buttonId)} buttons={childrenOf(buttons, screen.buttonId)} onActivate={activateButton} />
+            )}
+            {screen.name === 'flow' && <FlowScreen lang={lang} categoryId={screen.categoryId} nodeId={screen.nodeId} suggestions={suggestions} onSelect={handleSelectOption} onSelectSuggestion={handleSelectSuggestion} />}
             {screen.name === 'clarify' && <ClarifyScreen lang={lang} message={screen.message} suggestions={suggestions} onEndorse={handleEndorseSuggestion} onSendAsIs={handleConfirmClarification} />}
             {screen.name === 'question' && screen.step === 'capture' && (
               <QuestionCaptureScreen
@@ -453,7 +509,7 @@ export function App() {
               />
             )}
             {screen.name === 'question' && screen.step === 'answers' && (
-              <QuestionAnswersScreen lang={lang} question={screen.question} options={screen.options} onPick={handlePickAnswer} />
+              <QuestionAnswersScreen lang={lang} question={screen.question} options={screen.options} onPick={handlePickAnswer} onRegenerate={handleRegenerateAnswers} />
             )}
             {screen.name === 'confirm' && <ConfirmScreen lang={lang} message={screen.message} onConfirm={confirmMessage} onEdit={handleBack} />}
             {screen.name === 'done' && <DoneScreen lang={lang} record={screen.record} speechOn={speechOn} ttsSupported={ttsSupported} onHome={goHome} onRepeat={() => speak(screen.record.message, screen.record.lang)} />}
@@ -464,42 +520,65 @@ export function App() {
   );
 }
 
-function HomeScreen({ lang, categories, onOpen, onSomethingElse, onFamilyQuestion }: { lang: Lang; categories: typeof CATEGORIES; onOpen: (id: CategoryId) => void; onSomethingElse: () => void; onFamilyQuestion: () => void }) {
+function HomeScreen({ lang, buttons, onActivate }: { lang: Lang; buttons: CaregiverButton[]; onActivate: (button: CaregiverButton) => void }) {
+  return <ButtonList lang={lang} title={t(UI.whatToTell, lang)} buttons={buttons} onActivate={onActivate} />;
+}
+
+function MenuScreen({ lang, button, buttons, onActivate }: { lang: Lang; button?: CaregiverButton; buttons: CaregiverButton[]; onActivate: (button: CaregiverButton) => void }) {
+  return <ButtonList lang={lang} title={button ? t(button.label, lang) : t(UI.standard, lang)} buttons={buttons} onActivate={onActivate} />;
+}
+
+function ButtonList({ lang, title, buttons, onActivate }: { lang: Lang; title: string; buttons: CaregiverButton[]; onActivate: (button: CaregiverButton) => void }) {
+  const [page, setPage] = useState(0);
+  const pageSize = 4;
+  const pageCount = Math.max(1, Math.ceil(buttons.length / pageSize));
+  const visible = buttons.slice(page * pageSize, (page + 1) * pageSize);
+  useEffect(() => setPage((current) => Math.min(current, pageCount - 1)), [pageCount]);
+
   return (
     <div>
-      <h2 className="text-3xl md:text-4xl font-bold text-calm-900 mb-6">{t(UI.whatToTell, lang)}</h2>
-      <div className="grid grid-cols-2 gap-5">
-        {categories.map((c) => {
-          const Icon = ICONS[c.icon] || MessageCircleMore;
-          return (
-            <button key={c.id} onClick={() => onOpen(c.id)}
-              className={`min-h-[220px] rounded-3xl border-2 p-8 text-left shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between ${c.color}`}>
-              <Icon size={52} />
-              <div className="text-3xl md:text-4xl font-bold leading-snug">{t(c.label, lang)}</div>
-            </button>
-          );
-        })}
-      </div>
-      <button onClick={onFamilyQuestion} className="mt-5 w-full min-h-[110px] rounded-3xl border-2 border-calm-300 bg-calm-100 text-calm-900 p-6 text-left shadow-sm hover:border-calm-700 flex items-center gap-5">
-        <Mic size={40} />
-        <span className="text-2xl md:text-3xl font-bold">{t(UI.familyQuestion, lang)}</span>
-      </button>
-      <button onClick={onSomethingElse} className="mt-5 w-full min-h-[110px] rounded-3xl border-2 border-slate-300 bg-white text-calm-900 p-6 text-left shadow-sm hover:border-calm-700 flex items-center gap-5">
-        <MessageCircleMore size={40} />
-        <span className="text-2xl md:text-3xl font-bold">{t(UI.somethingElse, lang)}</span>
-      </button>
+      <h2 className="text-3xl md:text-4xl font-bold text-calm-900 mb-6">{title}</h2>
+      {visible.length === 0 ? (
+        <p className="rounded-2xl border border-slate-200 bg-white p-6 text-lg text-slate-600">{t(UI.noButtons, lang)}</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-5">
+          {visible.map((button) => {
+            const category = button.categoryId && CATEGORIES.find((item) => item.id === button.categoryId);
+            const Icon = category ? ICONS[category.icon] ?? MessageCircleMore
+              : button.action === 'question' ? Mic : MessageCircleMore;
+            return (
+              <button key={button.id} onClick={() => onActivate(button)}
+                className={`min-h-[180px] rounded-3xl border-2 p-6 md:p-8 text-left shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between ${category?.color ?? 'border-calm-300 bg-white text-calm-900'}`}>
+                <Icon size={44} />
+                <div className="text-2xl md:text-3xl font-bold leading-snug">{t(button.label, lang)}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {pageCount > 1 && (
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="min-h-[56px] rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold disabled:opacity-40">
+            {t(UI.previousPage, lang)}
+          </button>
+          <span className="text-slate-600">{page + 1} / {pageCount}</span>
+          <button onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))} disabled={page >= pageCount - 1} className="min-h-[56px] rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold disabled:opacity-40">
+            {t(UI.nextPage, lang)}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function FlowScreen({ lang, categoryId, nodeId, optionCounts, suggestions, onSelect, onSelectSuggestion }: { lang: Lang; categoryId: CategoryId; nodeId: string; optionCounts: Record<string, number>; suggestions: Suggestion[]; onSelect: (optionId: string) => void; onSelectSuggestion: (label: string) => void }) {
+function FlowScreen({ lang, categoryId, nodeId, suggestions, onSelect, onSelectSuggestion }: { lang: Lang; categoryId: CategoryId; nodeId: string; suggestions: Suggestion[]; onSelect: (optionId: string) => void; onSelectSuggestion: (label: string) => void }) {
   const cat = getCategory(categoryId);
   const node = getNode(nodeId);
-  const options = [...node.options].sort((a, b) => (optionCounts[`${categoryId}:${b.id}`] || 0) - (optionCounts[`${categoryId}:${a.id}`] || 0));
+  const options = node.options.slice(0, 4);
   const existing = new Set(options.map((o) => t(o.label, lang).toLowerCase()));
   const aiButtons = suggestions
     .filter((s) => !existing.has(s.label.toLowerCase()))
-    .slice(0, 2);
+    .slice(0, Math.max(0, 4 - options.length));
 
   return (
     <div>
@@ -534,7 +613,7 @@ function ClarifyScreen({ lang, message, suggestions, onEndorse, onSendAsIs }: { 
       <div className="flex items-center gap-2 font-semibold text-slate-800 mb-1"><Sparkles size={20} /> {t(UI.clarifyTitle, lang)}</div>
       <p className="text-slate-600 mb-5">{t(UI.clarifyIntro, lang)}</p>
       <div className="grid sm:grid-cols-2 gap-4">
-        {suggestions.map((s, i) => (
+        {suggestions.slice(0, 3).map((s, i) => (
           <button key={i} onClick={() => onEndorse(s.label)}
             className="min-h-[120px] rounded-3xl border-2 border-emerald-300 bg-emerald-50 p-6 text-left hover:border-emerald-600 shadow-sm">
             <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
@@ -604,7 +683,7 @@ function QuestionCaptureScreen({ lang, value, recording, transcribing, error, in
   );
 }
 
-function QuestionAnswersScreen({ lang, question, options, onPick }: { lang: Lang; question: string; options: AnswerOption[]; onPick: (label: string) => void }) {
+function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }: { lang: Lang; question: string; options: AnswerOption[]; onPick: (label: string) => void; onRegenerate: () => void }) {
   return (
     <div>
       <div className="bg-white rounded-3xl border border-slate-200 p-5 mb-5">
@@ -616,7 +695,7 @@ function QuestionAnswersScreen({ lang, question, options, onPick }: { lang: Lang
       {options.length === 0 ? (
         <div className="flex items-center gap-2 text-slate-600"><Loader2 size={20} className="animate-spin" /> ...</div>
       ) : (
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-2 gap-4 mb-4">
           {options.map((o, i) => (
             <button key={`${o.label}-${i}`} onClick={() => onPick(o.label)}
               className={`min-h-[130px] rounded-3xl border-2 p-6 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
@@ -629,6 +708,9 @@ function QuestionAnswersScreen({ lang, question, options, onPick }: { lang: Lang
           ))}
         </div>
       )}
+      <button onClick={onRegenerate} disabled={options.length === 0} className="w-full min-h-[96px] rounded-2xl border-2 border-calm-300 bg-calm-100 text-calm-900 text-xl font-bold flex items-center justify-center gap-3 disabled:opacity-50">
+        <RefreshCw size={24} /> {options.length === 0 ? t(UI.regeneratingAnswers, lang) : t(UI.regenerateAnswers, lang)}
+      </button>
     </div>
   );
 }
@@ -680,96 +762,139 @@ function DoneScreen({ lang, record, speechOn, ttsSupported, onHome, onRepeat }: 
   );
 }
 
-function CustomizeScreen({ lang, custom, setCustom, onDone }: { lang: Lang; custom: CustomState; setCustom: (s: CustomState) => void; onDone: () => void }) {
-  const [categoryId, setCategoryId] = useState<CategoryId>('comfort');
-  const [label, setLabel] = useState('');
-  const [message, setMessage] = useState('');
+function CustomizeScreen({ lang, buttons, setButtons, onDone }: { lang: Lang; buttons: CaregiverButton[]; setButtons: (buttons: CaregiverButton[]) => void; onDone: () => void }) {
+  const [parentId, setParentId] = useState('');
+  const [newKind, setNewKind] = useState<'message' | 'menu'>('message');
+  const [newLabel, setNewLabel] = useState('');
+  const [newMessage, setNewMessage] = useState('');
+  const selectedParent = buttons.find((button) => button.id === parentId);
+  const atButtonLimit = selectedParent?.action === 'category' && childrenOf(buttons, selectedParent.id).length >= 4;
 
-  function toggleCategory(id: CategoryId) {
-    const hidden = custom.hiddenCategoryIds.includes(id)
-      ? custom.hiddenCategoryIds.filter((x) => x !== id)
-      : [...custom.hiddenCategoryIds, id];
-    setCustom({ ...custom, hiddenCategoryIds: hidden });
+  function updateButton(id: string, field: 'label' | 'message', value: string) {
+    setButtons(buttons.map((button) => {
+      if (button.id !== id) return button;
+      const localized = { ...(button[field] ?? button.label), [lang]: value };
+      if (!button.builtIn) {
+        localized.en = value;
+        localized.nl = value;
+        localized.sv = value;
+      }
+      return { ...button, [field]: localized };
+    }));
   }
 
-  function addOption() {
-    const text = label.trim();
-    if (!text) return;
-    setCustom({
-      ...custom,
-      options: [...custom.options, {
-        id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        categoryId,
-        label: text,
-        message: message.trim() || text,
-      }],
-    });
-    setLabel('');
-    setMessage('');
+  function toggleHidden(id: string) {
+    setButtons(buttons.map((button) => button.id === id ? { ...button, hidden: !button.hidden } : button));
   }
 
-  function removeOption(id: string) {
-    setCustom({ ...custom, options: custom.options.filter((o) => o.id !== id) });
+  function removeButton(button: CaregiverButton) {
+    if (!window.confirm(t(UI.confirmDeleteButton, lang))) return;
+    const removeIds = new Set<string>([button.id]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const candidate of buttons) {
+        if (candidate.parentId && removeIds.has(candidate.parentId) && !removeIds.has(candidate.id)) {
+          removeIds.add(candidate.id);
+          added = true;
+        }
+      }
+    }
+    setButtons(buttons.filter((candidate) => !removeIds.has(candidate.id)));
   }
 
+  function addButton() {
+    const text = newLabel.trim();
+    if (!text || atButtonLimit) return;
+    const parent = buttons.find((button) => button.id === parentId);
+    const id = `custom:${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const isMenu = newKind === 'menu' && (!parent || parent.action === 'menu');
+    const action = isMenu ? 'menu' : parent?.action === 'category' ? 'option' : 'message';
+    const localizedLabel = { en: text, nl: text, sv: text };
+    const localizedMessage = { en: newMessage.trim() || text, nl: newMessage.trim() || text, sv: newMessage.trim() || text };
+    setButtons([...buttons, {
+      id,
+      parentId: parentId || null,
+      action,
+      label: localizedLabel,
+      message: isMenu ? undefined : localizedMessage,
+      categoryId: parent?.action === 'category' ? parent.categoryId : undefined,
+      optionId: action === 'option' ? id : undefined,
+      builtIn: false,
+      hidden: false,
+    }]);
+    setNewLabel('');
+    setNewMessage('');
+  }
+
+  function renderButton(button: CaregiverButton, depth = 0): ReactNode {
+    const siblings = buttons.filter((candidate) => candidate.parentId === button.parentId);
+    const siblingIndex = siblings.findIndex((candidate) => candidate.id === button.id);
+    const children = childrenOf(buttons, button.id, true);
+    return (
+      <div key={button.id}>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 mb-2" style={{ marginLeft: `${depth * 16}px` }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label={t(UI.buttonText, lang)} value={button.label[lang]} onChange={(event) => updateButton(button.id, 'label', event.target.value)} className="min-w-[160px] flex-1 rounded-lg border border-slate-300 p-2 font-semibold" />
+            {button.message && (
+              <input aria-label={t(UI.messageText, lang)} value={button.message[lang]} onChange={(event) => updateButton(button.id, 'message', event.target.value)} className="min-w-[180px] flex-1 rounded-lg border border-slate-300 p-2" />
+            )}
+            <button aria-label={t(UI.previousPage, lang)} title={t(UI.previousPage, lang)} disabled={siblingIndex === 0} onClick={() => setButtons(moveButton(buttons, button.id, -1))} className="rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-40">↑</button>
+            <button aria-label={t(UI.nextPage, lang)} title={t(UI.nextPage, lang)} disabled={siblingIndex === siblings.length - 1} onClick={() => setButtons(moveButton(buttons, button.id, 1))} className="rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-40">↓</button>
+            <button onClick={() => toggleHidden(button.id)} className="rounded-lg border border-slate-300 px-3 py-2">
+              {button.hidden ? t(UI.show, lang) : t(UI.hide, lang)}
+            </button>
+            {!button.builtIn && (
+              <button onClick={() => removeButton(button)} title={t(UI.remove, lang)} className="rounded-lg border border-rose-300 px-3 py-2 text-rose-800">
+                <Trash2 size={18} />
+              </button>
+            )}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">{button.builtIn ? t(UI.standard, lang) : t(UI.customButtons, lang)}</div>
+        </div>
+        {children.map((child) => renderButton(child, depth + 1))}
+      </div>
+    );
+  }
+
+  const parentOptions = buttons.filter((button) => button.action === 'menu' || button.action === 'category');
   return (
     <div className="grid lg:grid-cols-2 gap-6">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6">
+      <section className="bg-white rounded-3xl border border-slate-200 p-6">
         <h2 className="text-3xl font-bold text-calm-900 mb-2">{t(UI.customizeTitle, lang)}</h2>
         <p className="text-slate-600 mb-6">{t(UI.customizeIntro, lang)}</p>
-        <div className="space-y-3 mb-8">
-          {CATEGORIES.map((c) => {
-            const hidden = custom.hiddenCategoryIds.includes(c.id);
-            return (
-              <div key={c.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4">
-                <span className="text-xl font-semibold text-slate-800">{t(c.label, lang)}</span>
-                <button onClick={() => toggleCategory(c.id)} className={`px-4 py-2 rounded-xl border text-base font-semibold ${hidden ? 'bg-slate-100 border-slate-300 text-slate-700' : 'bg-emerald-50 border-emerald-300 text-emerald-900'}`}>
-                  {hidden ? t(UI.show, lang) : t(UI.hide, lang)}
-                </button>
-              </div>
-            );
-          })}
+        <div className="max-h-[65vh] overflow-y-auto pr-2">
+          {childrenOf(buttons, null, true).map((button) => renderButton(button))}
         </div>
+        <button onClick={onDone} className="mt-5 px-6 py-4 rounded-2xl bg-calm-800 text-white text-xl font-semibold">{t(UI.done, lang)}</button>
+      </section>
 
-        <h3 className="text-2xl font-bold text-calm-900 mb-3">{t(UI.addButton, lang)}</h3>
-        <div className="flex flex-wrap gap-2 mb-4">
-          {CATEGORIES.map((c) => (
-            <button key={c.id} onClick={() => setCategoryId(c.id)} className={`px-4 py-2 rounded-xl border text-base font-semibold ${categoryId === c.id ? 'bg-calm-800 text-white border-calm-800' : 'bg-white border-slate-300 text-slate-700'}`}>
-              {t(c.label, lang)}
-            </button>
-          ))}
-        </div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">{t(UI.buttonText, lang)}</label>
-        <input value={label} onChange={(e) => setLabel(e.target.value)} className="w-full rounded-xl border-2 border-slate-300 p-3 text-lg mb-4" />
-        <label className="block text-sm font-medium text-slate-700 mb-1">{t(UI.messageText, lang)}</label>
-        <input value={message} onChange={(e) => setMessage(e.target.value)} className="w-full rounded-xl border-2 border-slate-300 p-3 text-lg mb-4" />
-        <button onClick={addOption} disabled={!label.trim()} className={`px-5 py-3 rounded-xl font-semibold flex items-center gap-2 ${label.trim() ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-400'}`}>
-          <Plus size={20} /> {t(UI.save, lang)}
-        </button>
-      </div>
-
-      <div className="bg-white rounded-3xl border border-slate-200 p-6">
-        <h3 className="text-2xl font-bold text-calm-900 mb-4">{t(UI.customButtons, lang)}</h3>
-        {custom.options.length === 0 ? (
-          <p className="text-slate-600 mb-6">{t(UI.noCustomButtons, lang)}</p>
-        ) : (
-          <div className="space-y-3 mb-6">
-            {custom.options.map((o) => (
-              <div key={o.id} className="rounded-2xl border border-slate-200 p-4 flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs text-slate-500 mb-1">{CATEGORIES.find((c) => c.id === o.categoryId)?.label[lang]}</div>
-                  <div className="text-xl font-semibold text-slate-800">{o.label}</div>
-                  <div className="text-sm text-slate-600">{o.message}</div>
-                </div>
-                <button onClick={() => removeOption(o.id)} className="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 flex items-center gap-1 text-sm" title={t(UI.remove, lang)}>
-                  <Trash2 size={16} /> {t(UI.remove, lang)}
-                </button>
-              </div>
-            ))}
-          </div>
+      <section className="bg-white rounded-3xl border border-slate-200 p-6">
+        <h3 className="text-2xl font-bold text-calm-900 mb-4">{t(UI.addButton, lang)}</h3>
+        <label className="block text-sm font-medium text-slate-700 mb-1">{t(UI.topLevelButton, lang)}</label>
+        <select value={parentId} onChange={(event) => setParentId(event.target.value)} className="w-full rounded-xl border-2 border-slate-300 p-3 text-lg mb-4">
+          <option value="">{t(UI.topLevelButton, lang)}</option>
+          {parentOptions.map((button) => <option key={button.id} value={button.id}>{t(button.label, lang)}</option>)}
+        </select>
+        {(!parentId || buttons.find((button) => button.id === parentId)?.action === 'menu') && (
+          <label className="flex items-center gap-2 mb-4 text-slate-700">
+            <input type="checkbox" checked={newKind === 'menu'} onChange={(event) => setNewKind(event.target.checked ? 'menu' : 'message')} />
+            {t(UI.subMenuButton, lang)}
+          </label>
         )}
-        <button onClick={onDone} className="px-6 py-4 rounded-2xl bg-calm-800 text-white text-xl font-semibold">{t(UI.done, lang)}</button>
-      </div>
+        <label className="block text-sm font-medium text-slate-700 mb-1">{t(UI.buttonText, lang)}</label>
+        <input value={newLabel} onChange={(event) => setNewLabel(event.target.value)} className="w-full rounded-xl border-2 border-slate-300 p-3 text-lg mb-4" />
+        {newKind !== 'menu' && (
+          <>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t(UI.messageText, lang)}</label>
+            <input value={newMessage} onChange={(event) => setNewMessage(event.target.value)} className="w-full rounded-xl border-2 border-slate-300 p-3 text-lg mb-4" />
+          </>
+        )}
+        {atButtonLimit && <p className="mb-3 text-amber-800">{t(UI.maxButtons, lang)}</p>}
+        <button onClick={addButton} disabled={!newLabel.trim() || atButtonLimit} className={`px-5 py-3 rounded-xl font-semibold flex items-center gap-2 ${newLabel.trim() && !atButtonLimit ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-400'}`}>
+          <Plus size={20} /> {t(parentId ? UI.addSubButton : UI.addButton, lang)}
+        </button>
+      </section>
     </div>
   );
 }

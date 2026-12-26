@@ -1,4 +1,4 @@
-import type { CategoryId, Option } from '../types';
+import type { CategoryId, Option, StandardButtonOverrides } from '../types';
 
 export interface CustomOption {
   id: string;
@@ -9,7 +9,9 @@ export interface CustomOption {
 
 export interface CustomState {
   hiddenCategoryIds: CategoryId[];
+  hiddenOptionIds: string[];
   options: CustomOption[];
+  standardOverrides: StandardButtonOverrides;
 }
 
 const KEY = 'heard.custom.v1';
@@ -17,14 +19,16 @@ const KEY = 'heard.custom.v1';
 export function loadCustom(): CustomState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return { hiddenCategoryIds: [], options: [] };
+    if (!raw) return { hiddenCategoryIds: [], hiddenOptionIds: [], options: [], standardOverrides: {} };
     const parsed = JSON.parse(raw) as CustomState;
     return {
       hiddenCategoryIds: Array.isArray(parsed.hiddenCategoryIds) ? parsed.hiddenCategoryIds : [],
+      hiddenOptionIds: Array.isArray(parsed.hiddenOptionIds) ? parsed.hiddenOptionIds : [],
       options: Array.isArray(parsed.options) ? parsed.options : [],
+      standardOverrides: parsed.standardOverrides && typeof parsed.standardOverrides === 'object' ? parsed.standardOverrides : {},
     };
   } catch {
-    return { hiddenCategoryIds: [], options: [] };
+    return { hiddenCategoryIds: [], hiddenOptionIds: [], options: [], standardOverrides: {} };
   }
 }
 

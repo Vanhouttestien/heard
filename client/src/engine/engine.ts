@@ -1,19 +1,48 @@
 import { CATEGORIES, NODES, UI, t } from '../data/flows';
 import { toEngineOption, type CustomOption } from '../lib/custom';
-import type { CategoryId, FlowNode, Lang, MessageRecord, Option } from '../types';
+import type { CategoryId, FlowNode, Lang, MessageRecord, Option, StandardButtonOverrides } from '../types';
 
 let customOptions: CustomOption[] = [];
+let hiddenOptionIds: string[] = [];
+let standardOverrides: StandardButtonOverrides = {};
+let orderedOptionIds: Record<string, string[]> = {};
 
-export function setCustomOptions(options: CustomOption[]) {
+export function setCustomOptions(
+  options: CustomOption[],
+  hiddenIds: string[] = [],
+  overrides: StandardButtonOverrides = {},
+  order: Record<string, string[]> = {},
+) {
   customOptions = options;
+  hiddenOptionIds = hiddenIds;
+  standardOverrides = overrides;
+  orderedOptionIds = order;
 }
 
 function nodeOptions(nodeId: string): Option[] {
   const node = NODES[nodeId];
+  const categoryId = nodeId.replace(/\.start$/, '');
+  const standard = (node?.options ?? [])
+    .filter((option) => !hiddenOptionIds.includes(`${categoryId}:${option.id}`))
   const extras = customOptions
-    .filter((o) => `${o.categoryId}.start` === nodeId)
+    .filter((o) => `${o.categoryId}.start` === nodeId && !hiddenOptionIds.includes(`${categoryId}:${o.id}`))
     .map(toEngineOption);
-  return node ? [...node.options, ...extras] : extras;
+  const all = [...standard, ...extras].map((option) => {
+      const localized = standardOverrides[`${categoryId}:${option.id}`] ?? {};
+      const label = { ...option.label };
+      const compose = { ...(option.compose ?? option.label) };
+      for (const lang of ['en', 'nl', 'sv'] as const) {
+        if (localized[lang]?.label) label[lang] = localized[lang].label;
+        if (localized[lang]?.message) compose[lang] = localized[lang].message;
+      }
+      return { ...option, label, compose };
+    });
+  const order = orderedOptionIds[categoryId] ?? [];
+  return all.sort((a, b) => {
+    const ai = order.indexOf(a.id);
+    const bi = order.indexOf(b.id);
+    return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
+  });
 }
 
 function findOption(nodeId: string, optionId: string): Option | undefined {
@@ -31,19 +60,27 @@ export interface Selection {
 export function getCategory(id: CategoryId) {
   const c = CATEGORIES.find((x) => x.id === id);
   if (!c) throw new Error(`Unknown category: ${id}`);
-  return c;
+  return {
+    ...c,
+    label: {
+      ...c.label,
+      ...Object.fromEntries(
+        (['en', 'nl', 'sv'] as const)
+          .filter((lang) => standardOverrides[`category:${id}`]?.[lang]?.label)
+          .map((lang) => [lang, standardOverrides[`category:${id}`]![lang]!.label]),
+      ),
+    },
+  };
 }
 
 export function getNode(nodeId: string): FlowNode {
   const node = NODES[nodeId];
-  const extras = customOptions
-    .filter((o) => `${o.categoryId}.start` === nodeId)
-    .map(toEngineOption);
-  if (!node && extras.length === 0) throw new Error(`Unknown node: ${nodeId}`);
+  const options = nodeOptions(nodeId);
+  if (!node && options.length === 0) throw new Error(`Unknown node: ${nodeId}`);
   return {
     id: nodeId,
     prompt: node?.prompt ?? UI.somethingElse,
-    options: [...(node?.options ?? []), ...extras],
+    options,
   };
 }
 
@@ -136,7 +173,7 @@ export function createRecord(params: {
     createdAt: now.toISOString(),
     lang,
     categoryId,
-    categoryLabel: cat ? t(cat.label, lang) : categoryId === 'question' ? t(UI.questionCategoryLabel, lang) : t(UI.somethingElse, lang),
+    categoryLabel: cat ? t(getCategory(categoryId as CategoryId).label, lang) : categoryId === 'question' ? t(UI.questionCategoryLabel, lang) : t(UI.somethingElse, lang),
     selections: selections.map((s) => ({
       nodeId: s.nodeId,
       optionId: s.optionId,

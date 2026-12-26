@@ -60,13 +60,15 @@ export const AnswerOptionSchema = z.object({
   label: z.string().min(1).max(80),
   reason: z.string().max(120).optional(),
   source: z.enum(['ai', 'history', 'custom', 'fixed']).optional(),
+  intent: z.enum(['affirmative', 'negative', 'uncertain']),
 });
 export type AnswerOption = z.infer<typeof AnswerOptionSchema>;
 
 export const AnswerOptionsRequestSchema = z.object({
   lang: z.enum(['en', 'nl', 'sv']),
   question: z.string().trim().min(2).max(300),
-  fixedOptions: z.array(z.string().min(1).max(60)).min(1).max(6),
+  fixedOptions: z.array(z.string().min(1).max(60)).length(3)
+    .refine((options) => new Set(options.map((option) => option.trim().toLowerCase())).size === 3),
   confirmedHistory: z.array(z.object({
     categoryLabel: z.string().min(1),
     optionLabels: z.array(z.string().min(1)).max(20),
@@ -81,6 +83,9 @@ export const AnswerOptionsRequestSchema = z.object({
 export type AnswerOptionsRequest = z.infer<typeof AnswerOptionsRequestSchema>;
 
 export const AnswerOptionsResponseSchema = z.object({
-  options: z.array(AnswerOptionSchema).min(1).max(8),
+  options: z.array(AnswerOptionSchema).length(3)
+    .refine((options) =>
+      new Set(options.map((option) => option.label.trim().toLowerCase())).size === 3 &&
+      new Set(options.map((option) => option.intent)).size === 3),
 });
 export type AnswerOptionsResponse = z.infer<typeof AnswerOptionsResponseSchema>;

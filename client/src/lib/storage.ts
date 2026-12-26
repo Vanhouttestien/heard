@@ -8,6 +8,7 @@ const KEYS = {
   textScale: 'heard.textScale.v1',
   categoryOrder: 'heard.categoryOrder.v1',
   speech: 'heard.speech.v1',
+  buttons: 'heard.buttons.v1',
 };
 
 function safeParse<T>(raw: string | null, fallback: T): T {

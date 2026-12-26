@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest';
-import { applyEndorsedSuggestion, applySelection, buildMessage, clarificationCompose, createRecord, getNode, setCustomOptions, startCategory } from './engine';
+import { applyEndorsedSuggestion, applySelection, buildMessage, clarificationCompose, createRecord, getCategory, getNode, setCustomOptions, startCategory } from './engine';
 
 afterEach(() => setCustomOptions([]));
 
@@ -48,6 +48,24 @@ describe('communication engine', () => {
     expect(node.options.map((o) => o.label.en)).toContain('Juice');
     const r = applySelection('needs.start', 'c1', []);
     expect(buildMessage('needs', r.selections, 'en')).toBe('I would like juice, please.');
+  });
+
+  it('applies admin edits and hides standard buttons', () => {
+    setCustomOptions([], ['comfort:sit_up'], {
+      'comfort:lie_down': { en: { label: 'Reposition me', message: 'Please help me move.' } },
+      'category:comfort': { en: { label: 'My comfort' } },
+    });
+    expect(getCategory('comfort').label.en).toBe('My comfort');
+    expect(getNode('comfort.start').options.map((option) => option.label.en)).toContain('Reposition me');
+    expect(getNode('comfort.start').options.map((option) => option.id)).not.toContain('sit_up');
+    expect(() => applySelection('comfort.start', 'sit_up', [])).toThrow();
+    expect(buildMessage('comfort', applySelection('comfort.start', 'lie_down', []).selections, 'en')).toBe('Please help me move.');
+  });
+
+  it('keeps standard and custom sub-button order from caregiver settings', () => {
+    setCustomOptions([], [], {}, { comfort: ['pillow', 'sit_up', 'turn', 'lie_down'] });
+    expect(getNode('comfort.start').options.map((option) => option.id))
+      .toEqual(['pillow', 'sit_up', 'turn', 'lie_down']);
   });
 
   it('builds a confirmed answer record for a family question without assuming a category', () => {

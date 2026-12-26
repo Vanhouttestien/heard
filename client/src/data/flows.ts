@@ -1,4 +1,4 @@
-import type { CategoryDef, FlowNode, Lang, LocalizedString } from '../types';
+import type { CaregiverButton, CategoryDef, FlowNode, Lang, LocalizedString } from '../types';
 
 export const UI: Record<string, LocalizedString> = {
   appName: { en: 'Heard', nl: 'Gehoord', sv: 'Hörd' },
@@ -12,6 +12,8 @@ export const UI: Record<string, LocalizedString> = {
     nl: 'Wat wilt u ons vertellen?',
     sv: 'Vad vill du berätta för oss?'
   },
+  standard: { en: 'Standard buttons', nl: 'Standaardknoppen', sv: 'Standardknappar' },
+  conversational: { en: 'Conversational', nl: 'Gesprek', sv: 'Samtal' },
   back: { en: 'Back', nl: 'Terug', sv: 'Tillbaka' },
   home: { en: 'Home', nl: 'Start', sv: 'Hem' },
   confirmTitle: { en: 'Is this right?', nl: 'Klopt dit?', sv: 'Stämmer detta?' },
@@ -85,6 +87,9 @@ export const UI: Record<string, LocalizedString> = {
   listening: { en: 'Listening...', nl: 'Luisteren...', sv: 'Lyssnar...' },
   transcribing: { en: 'Transcribing on this tablet...', nl: 'Omzetten op deze tablet...', sv: 'Transkriberar på denna surfplatta...' },
   continue: { en: 'Continue', nl: 'Verder', sv: 'Fortsätt' },
+  previousPage: { en: 'Previous', nl: 'Vorige', sv: 'Föregående' },
+  nextPage: { en: 'Next', nl: 'Volgende', sv: 'Nästa' },
+  noButtons: { en: 'No buttons are available here.', nl: 'Hier zijn geen knoppen beschikbaar.', sv: 'Inga knappar är tillgängliga här.' },
   typeInstead: { en: 'Type the question instead', nl: 'Typ de vraag liever zelf', sv: 'Skriv frågan i stället' },
   micInsecure: {
     en: 'Microphone needs this app on localhost or HTTPS.',
@@ -110,6 +115,8 @@ export const UI: Record<string, LocalizedString> = {
   yes: { en: 'Yes', nl: 'Ja', sv: 'Ja' },
   no: { en: 'No', nl: 'Nee', sv: 'Nej' },
   notSure: { en: 'Not sure', nl: 'Niet zeker', sv: 'Osäker' },
+  regenerateAnswers: { en: 'Regenerate answers', nl: 'Antwoorden opnieuw genereren', sv: 'Skapa nya svar' },
+  regeneratingAnswers: { en: 'Generating answers...', nl: 'Antwoorden genereren...', sv: 'Skapar svar...' },
   questionCategoryLabel: { en: 'Family question', nl: 'Vraag van familie', sv: 'Familjefråga' },
   speechOn: { en: 'Speech on', nl: 'Voorlezen aan', sv: 'Uppläsning på' },
   speechOff: { en: 'Speech off', nl: 'Voorlezen uit', sv: 'Uppläsning av' },
@@ -122,17 +129,27 @@ export const UI: Record<string, LocalizedString> = {
   customize: { en: 'Buttons', nl: 'Knoppen', sv: 'Knappar' },
   customizeTitle: { en: 'Choose your buttons', nl: 'Kies uw knoppen', sv: 'Välj dina knappar' },
   customizeIntro: {
-    en: 'Hide buttons you do not use, or add your own. Saved on this tablet.',
-    nl: 'Verberg knoppen die u niet gebruikt, of voeg eigen knoppen toe. Opgeslagen op deze tablet.',
-    sv: 'Dölj knappar du inte använder, eller lägg till egna. Sparat på denna surfplatta.'
+    en: 'Edit, reorder, hide, restore, or add buttons. Built-in buttons are never deleted. Saved on this tablet.',
+    nl: 'Bewerk, verplaats, verberg, herstel of voeg knoppen toe. Standaardknoppen worden nooit verwijderd. Opgeslagen op deze tablet.',
+    sv: 'Redigera, ordna om, dölj, återställ eller lägg till knappar. Standardknappar tas aldrig bort. Sparat på denna surfplatta.'
   },
+  editStandardButtons: { en: 'Edit standard buttons', nl: 'Standaardknoppen bewerken', sv: 'Redigera standardknappar' },
+  maxButtons: { en: 'Up to four buttons can be shown at a time.', nl: 'Er kunnen maximaal vier knoppen tegelijk worden getoond.', sv: 'Högst fyra knappar kan visas samtidigt.' },
   hide: { en: 'Hide', nl: 'Verberg', sv: 'Dölj' },
   show: { en: 'Show', nl: 'Toon', sv: 'Visa' },
   addButton: { en: 'Add a button', nl: 'Voeg een knop toe', sv: 'Lägg till en knapp' },
+  topLevelButton: { en: 'Top level', nl: 'Hoofdniveau', sv: 'Toppnivå' },
+  subMenuButton: { en: 'Sub-menu', nl: 'Submenu', sv: 'Undermeny' },
+  addSubButton: { en: 'Add sub-button', nl: 'Subknop toevoegen', sv: 'Lägg till underknapp' },
   buttonText: { en: 'Button text', nl: 'Knoptekst', sv: 'Knapptext' },
   messageText: { en: 'Message for family', nl: 'Bericht voor familie', sv: 'Meddelande till familjen' },
   save: { en: 'Save', nl: 'Opslaan', sv: 'Spara' },
   remove: { en: 'Remove', nl: 'Verwijder', sv: 'Ta bort' },
+  confirmDeleteButton: {
+    en: 'Delete this custom button and its sub-buttons?',
+    nl: 'Deze aangepaste knop en de subknoppen verwijderen?',
+    sv: 'Ta bort den här anpassade knappen och dess underknappar?',
+  },
   customButtons: { en: 'Your own buttons', nl: 'Uw eigen knoppen', sv: 'Dina egna knappar' },
   noCustomButtons: { en: 'No custom buttons yet.', nl: 'Nog geen eigen knoppen.', sv: 'Inga egna knappar ännu.' },
   done: { en: 'Done', nl: 'Klaar', sv: 'Klart' },
@@ -176,5 +193,49 @@ export const NODES: Record<string, FlowNode> = {
     { id: 'okay', label: { en: 'I am okay', nl: 'Het gaat wel', sv: 'Jag är okej' }, compose: { en: 'I am okay right now.', nl: 'Het gaat op dit moment wel.', sv: 'Jag är okej just nu.' } },
   ]),
 };
+
+export const DEFAULT_BUTTONS: CaregiverButton[] = [
+  { id: 'home:standard', parentId: null, action: 'menu', label: UI.standard, builtIn: true, hidden: false },
+  { id: 'home:conversational', parentId: null, action: 'menu', label: UI.conversational, builtIn: true, hidden: false },
+  ...CATEGORIES.map((category): CaregiverButton => ({
+    id: `category:${category.id}`,
+    parentId: 'home:standard',
+    action: 'category',
+    label: category.label,
+    categoryId: category.id,
+    builtIn: true,
+    hidden: false,
+  })),
+  {
+    id: 'button:something-else',
+    parentId: 'home:standard',
+    action: 'other',
+    label: UI.somethingElse,
+    message: UI.somethingElseMessage,
+    builtIn: true,
+    hidden: false,
+  },
+  {
+    id: 'button:family-question',
+    parentId: 'home:conversational',
+    action: 'question',
+    label: UI.familyQuestion,
+    builtIn: true,
+    hidden: false,
+  },
+  ...CATEGORIES.flatMap((category) =>
+    NODES[category.startNodeId].options.map((option): CaregiverButton => ({
+      id: `option:${category.id}:${option.id}`,
+      parentId: `category:${category.id}`,
+      action: 'option',
+      label: option.label,
+      message: option.compose ?? option.label,
+      categoryId: category.id,
+      optionId: option.id,
+      builtIn: true,
+      hidden: false,
+    })),
+  ),
+];
 
 export function t(s: LocalizedString, lang: Lang): string { return s[lang]; }

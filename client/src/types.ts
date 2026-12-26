@@ -29,6 +29,20 @@ export interface CategoryDef {
   startNodeId: string;
 }
 
+export type CaregiverButtonAction = 'menu' | 'category' | 'option' | 'question' | 'other' | 'message';
+
+export interface CaregiverButton {
+  id: string;
+  parentId: string | null;
+  action: CaregiverButtonAction;
+  label: LocalizedString;
+  message?: LocalizedString;
+  categoryId?: CategoryId;
+  optionId?: string;
+  builtIn: boolean;
+  hidden: boolean;
+}
+
 export interface MessageRecord {
   id: string;
   createdAt: string;
@@ -58,4 +72,7 @@ export interface AnswerOption {
   label: string;
   reason?: string;
   source?: 'ai' | 'history' | 'custom' | 'fixed';
+  intent?: 'affirmative' | 'negative' | 'uncertain';
 }
+
+export type StandardButtonOverrides = Record<string, Partial<Record<Lang, { label?: string; message?: string }>>>;

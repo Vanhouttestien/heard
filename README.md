@@ -3,7 +3,7 @@
 Simple tablet communication tool for a person who cannot speak and has very limited hand movement.
 
 ## What it is
-Heard is an experimental concept prototype (not medically validated) for communicating with family using four huge buttons, custom buttons, one-tap choices, and explicit confirmation. Confirmed messages are read aloud by default. Family can speak a question into the tablet; a local/offline speech-to-text service transcribes it and Ollama generates answer possibilities (plus Yes / No / Not sure) that the person taps and confirms. No nurse dashboard in this MVP; that can be added later.
+Heard is an experimental concept prototype (not medically validated) for communicating with family. The home screen starts with two large choices: Standard buttons and Conversational. Caregivers can edit, reorder, hide, restore, and add top-level and sub-buttons in the Buttons settings; built-ins are hidden rather than deleted. Existing custom buttons/settings migrate locally, and no more than four communication choices are shown at once. Confirmed messages are read aloud by default. Family can speak a question into the tablet; a local/offline speech-to-text service transcribes it and Ollama generates three answer possibilities (affirmative, negative, and uncertain) that the person can regenerate, tap, and confirm. No nurse dashboard in this MVP; that can be added later.
 
 ## Stack
 - Frontend: React + TypeScript + Vite + Tailwind CSS + Lucide icons
@@ -14,7 +14,7 @@ Heard is an experimental concept prototype (not medically validated) for communi
 - Storage: browser LocalStorage for confirmed choices/preferences only (question audio and transcripts are never saved)
 
 ## Project structure
-- `client/` patient UI (home, flows, custom buttons/Buttons page, AI-in-buttons suggestions, family question flow, read-aloud toggle, adapted ordering)
+- `client/` patient UI (two-choice home, standard buttons/Buttons settings, communication flows, AI-in-buttons suggestions, conversational question flow with three regeneratable answers, read-aloud toggle)
 - `server/` API + Ollama integration + local STT proxy + validation
 - `docs/` AI response schema
 - `AGENTS.md` project guidance for coding agents
@@ -57,7 +57,7 @@ The app works without Ollama or local STT; AI and transcription features degrade
 
 ## Safety notes
 - No real patient database; LocalStorage only.
-- AI suggestions and answer possibilities are never confirmed messages and never medical advice.
+- AI suggestions and answer possibilities are never confirmed messages and never medical advice. Generated question answers offer affirmative, negative, and uncertain possibilities; the patient must choose and confirm one.
 - Only choices the patient explicitly confirms are stored and used to adapt button order.
 - Family question audio and question text stay transient; only the chosen confirmed answer is stored.
 - Read-aloud uses on-device browser voices and can be turned off in the header.

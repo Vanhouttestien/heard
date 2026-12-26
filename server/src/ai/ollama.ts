@@ -247,25 +247,11 @@ export function fallbackPersonalization(input: PersonalizationRequest): Personal
   return { orderedCategoryIds: ordered, highlightedOptionIds: [], rationale: langRationale(parsed.lang) };
 }
 
-const ANSWER_REASONS: Record<'en' | 'nl' | 'sv', { standard: string; history: string; custom: string }> = {
-  en: { standard: 'Standard answer', history: 'Chosen before', custom: 'Your own button' },
-  nl: { standard: 'Standaardantwoord', history: 'Eerder gekozen', custom: 'Uw eigen knop' },
-  sv: { standard: 'Standardsvar', history: 'Valt tidigare', custom: 'Din egen knapp' },
+const ANSWER_REASONS: Record<'en' | 'nl' | 'sv', string> = {
+  en: 'Answer possibility',
+  nl: 'Antwoordmogelijkheid',
+  sv: 'Svarsalternativ',
 };
-
-function dedupeOptions(options: AnswerOption[]): AnswerOption[] {
-  const seen = new Set<string>();
-  const result: AnswerOption[] = [];
-  for (const o of options) {
-    const label = o.label.trim();
-    if (!label) continue;
-    const key = label.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push({ ...o, label });
-  }
-  return result;
-}
 
 export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<AnswerOptionsResponse> {
   const parsed = AnswerOptionsRequestSchema.parse(input);
@@ -276,57 +262,37 @@ export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<Ans
     .map((c) => `${c.categoryLabel}: ${c.optionLabels.slice(0, 8).join(', ')}`)
     .join(' ; ');
 
-  const prompt = `Task: A family member asked a spoken question to a person who cannot speak. Suggest short answer possibilities the person could tap to reply.
+  const prompt = `Task: A family member asked a spoken question to a person who cannot speak. Generate exactly three short answer possibilities for the person to choose from.
 Question: ${parsed.question}
 Language: ${parsed.lang} (all labels and reasons must be in this language).
-Standard answers already shown: ${parsed.fixedOptions.join(' | ')}
+The three answer intents to cover are: affirmative (${parsed.fixedOptions[0]}), negative (${parsed.fixedOptions[1]}), and uncertain (${parsed.fixedOptions[2]}). Word these naturally for this question while preserving each intent.
 Previously CONFIRMED choices (context only): ${historyLines || 'none'}
 Available categories and options (context only): ${categoryLines || 'none'}
 Your own custom buttons (context only): ${(parsed.customLabels || []).join(' | ') || 'none'}
 
 Rules:
-- Suggest 2 to 4 short, concrete answers that directly answer the question.
+- Return exactly three short, concrete answers: one affirmative, one negative, and one uncertain.
 - Ground answers in the question, previously confirmed choices, and available/custom options when relevant.
 - Never assume what the person means or answer on their behalf; these are only possibilities for them to choose.
 - Never provide medical advice, diagnosis, or clinical interpretation.
-- Do NOT repeat the standard answers.
 - Keep each label short (max ~8 words).
 
-Return JSON only with this schema:
-{"options":[{"label":"string","reason":"short reason"}]}`;
+Return JSON only with exactly one option for each intent, using this schema:
+{"options":[{"label":"string","reason":"short reason","intent":"affirmative|negative|uncertain"}]}`;
 
   const raw = await chatForJson(prompt);
   const ai = AnswerOptionsResponseSchema.parse(raw);
-  const fixed: AnswerOption[] = parsed.fixedOptions.map((label) => ({
-    label,
-    reason: ANSWER_REASONS[parsed.lang].standard,
-    source: 'fixed',
-  }));
-  const suggested: AnswerOption[] = ai.options.slice(0, 4).map((o) => ({ ...o, source: 'ai' as const }));
-  return {
-    options: dedupeOptions([...suggested, ...fixed]).slice(0, 8),
-  };
+  return { options: ai.options.map((option) => ({ ...option, source: 'ai' as const })) };
 }
 
 export function fallbackAnswerOptions(input: AnswerOptionsRequest): AnswerOptionsResponse {
   const parsed = AnswerOptionsRequestSchema.parse(input);
-  const reasons = ANSWER_REASONS[parsed.lang];
-  const options: AnswerOption[] = parsed.fixedOptions.map((label) => ({
+  const intents: AnswerOption['intent'][] = ['affirmative', 'negative', 'uncertain'];
+  const options: AnswerOption[] = parsed.fixedOptions.map((label, index) => ({
     label,
-    reason: reasons.standard,
+    reason: ANSWER_REASONS[parsed.lang],
     source: 'fixed',
+    intent: intents[index],
   }));
-
-  for (const label of parsed.customLabels || []) {
-    if (options.length >= 7) break;
-    options.push({ label, reason: reasons.custom, source: 'custom' });
-  }
-  for (const h of parsed.confirmedHistory || []) {
-    for (const label of h.optionLabels) {
-      if (options.length >= 7) break;
-      options.push({ label, reason: reasons.history, source: 'history' });
-    }
-    if (options.length >= 7) break;
-  }
-  return { options: dedupeOptions(options).slice(0, 8) };
+  return { options };
 }
