@@ -10,7 +10,7 @@ Heard is a simple, experimental tablet communication tool (NOT a medically valid
 ## Technology stack
 - Frontend: React, TypeScript, Vite, Tailwind CSS, Lucide icons.
 - Backend: Node.js, TypeScript, Express, Zod.
-- AI: Ollama local HTTP API, configurable model (default `qwen3:4b`).
+- AI: Ollama local HTTP API, configurable model (default `qwen2.5:1.5b`).
 - Storage: browser LocalStorage for confirmed choices/preferences only. No real patient database, no external DB. Question audio and question transcripts are never saved.
 
 ## Architecture (3 layers)
@@ -37,7 +37,7 @@ Heard is a simple, experimental tablet communication tool (NOT a medically valid
 - Records only CONFIRMED selections into history (never AI suggestions).
 
 ## Ollama integration
-Env vars (see `.env.example`): `OLLAMA_BASE_URL` (default http://localhost:11434), `OLLAMA_MODEL` (default qwen3:4b), `OLLAMA_TIMEOUT_MS` (default 45000), `STT_BASE_URL` (default http://127.0.0.1:9180/v1), `STT_TIMEOUT_MS` (default 45000), `STT_MODEL` (default whisper-1). Never hardcode address/model.
+Env vars (see `.env.example`): `OLLAMA_BASE_URL` (default http://localhost:11434), `OLLAMA_MODEL` (default qwen2.5:1.5b), `OLLAMA_TIMEOUT_MS` (default 45000), `STT_BASE_URL` (default http://127.0.0.1:9180/v1), `STT_TIMEOUT_MS` (default 45000), `STT_MODEL` (default whisper-1). Never hardcode address/model.
 Endpoints (server):
 - `GET /api/ai/status` - checks Ollama reachable + model available; returns status/model info.
 - `POST /api/ai/suggestions` - input: current context + confirmed selections/history; asks Ollama for follow-up or clarification options; returns strict JSON.
@@ -68,7 +68,7 @@ Uses Ollama chat endpoint with structured JSON output, low temperature, timeout.
 ## How to run
 - From root: `npm run dev` (or `npm start`) installs dependencies if needed and runs backend, frontend, and local STT (if the venv exists and port 9180 is free); Ctrl+C stops only what it started (`scripts/dev.mjs`).
 - Separately: `cd server && npm install && npm run dev` (port 3001); `cd client && npm install && npm run dev` (port 5173, proxies /api to server).
-- Optional AI: run Ollama locally and `ollama pull qwen3:4b`.
+- Optional AI: run Ollama locally and `ollama pull qwen2.5:1.5b`.
 - Optional local STT: run `scripts/stt-server.py` (faster-whisper, CPU, multilingual `base` model) on `127.0.0.1:9180`, or `whisper-server` (whisper.cpp) / WhisperKit with `--inference-path /v1/audio/transcriptions`; set `STT_BASE_URL` if different.
 
 ## How to test
