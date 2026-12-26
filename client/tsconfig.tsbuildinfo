@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/data/flows.ts","./src/engine/engine.test.ts","./src/engine/engine.ts","./src/lib/api.ts","./src/lib/custom.ts","./src/lib/speech.test.ts","./src/lib/speech.ts","./src/lib/storage.ts"],"version":"5.9.3"}
