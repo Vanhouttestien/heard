@@ -90,3 +90,11 @@ export const AnswerOptionsResponseSchema = z.object({
       new Set(options.map((option) => option.intent)).size === 3),
 });
 export type AnswerOptionsResponse = z.infer<typeof AnswerOptionsResponseSchema>;
+
+export const GeneratedAnswerOptionsSchema = z.object({
+  options: z.array(z.object({
+    label: z.string().min(1).max(80),
+    reason: z.string().max(120).optional(),
+  })).length(3)
+    .refine((options) => new Set(options.map((option) => option.label.trim().toLowerCase())).size === 3),
+});

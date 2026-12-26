@@ -56,6 +56,7 @@ export function App() {
   const [buttons, setButtons] = useState<CaregiverButton[]>(loadButtons);
   const [aiStatus, setAiStatus] = useState<StatusResponse | null>(null);
   const [aiStatusUnavailable, setAiStatusUnavailable] = useState(false);
+  const [answerAiError, setAnswerAiError] = useState<string | null>(null);
   const custom = useMemo(() => toCustomState(buttons), [buttons]);
   const [learnedOrder, setLearnedOrder] = useState<string[]>(DEFAULT_ORDER);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -515,6 +516,7 @@ export function App() {
     if (!questionStep) return;
     let cancelled = false;
     setAnswerAiUnavailable(false);
+    setAnswerAiError(null);
     const context = buildSuggestionContext(lang, messages);
     const fixedOptions = [t(UI.yes, lang), t(UI.no, lang), t(UI.notSure, lang)];
     const fallback = fixedOptions.map((label): AnswerOption => ({ label, reason: t(UI.questionCategoryLabel, lang), source: 'fixed' }));
@@ -529,13 +531,16 @@ export function App() {
     }).then((res) => {
       if (cancelled) return;
       const options = res.options.length ? res.options : fallback;
-      setAnswerAiUnavailable(Boolean(res.unavailable || res.source === 'fallback' || !res.options.length));
+      const unavailable = Boolean(res.unavailable || res.source === 'fallback' || !res.options.length);
+      setAnswerAiUnavailable(unavailable);
+      setAnswerAiError(unavailable ? res.reason ?? (!res.options.length ? 'empty answer options response' : null) : null);
       setScreen((prev) => prev.name === 'question' && prev.step === 'answers' && prev.question === questionStep
         ? { ...prev, options: options.slice(0, 3) }
         : prev);
-    }).catch(() => {
+    }).catch((error: unknown) => {
       if (cancelled) return;
       setAnswerAiUnavailable(true);
+      setAnswerAiError(error instanceof Error ? error.message : 'request failed');
       setScreen((prev) => prev.name === 'question' && prev.step === 'answers' && prev.question === questionStep
         ? { ...prev, options: fallback }
         : prev);
@@ -606,6 +611,7 @@ export function App() {
                         ? `${t(UI.aiConnectedModel, lang)}: ${aiStatus.model}`
                         : `${t(UI.aiModelMissing, lang)} ${aiStatus.model}${aiStatus.models?.length ? ` — ${t(UI.aiAvailableModels, lang)} ${aiStatus.models.join(', ')}` : ''}`}
               </div>
+              {answerAiError && <div className="mt-1 text-xs text-rose-800">{t(UI.answerGenerationError, lang)} {answerAiError}</div>}
             </div>
             <label className="mb-5 block text-sm font-semibold text-slate-700">
               {t(UI.textSize, lang)}

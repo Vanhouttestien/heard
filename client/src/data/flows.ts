@@ -60,6 +60,7 @@ export const UI: Record<string, LocalizedString> = {
   aiModelMissing: { en: 'Ollama is connected, but this model is unavailable:', nl: 'Ollama is verbonden, maar dit model is niet beschikbaar:', sv: 'Ollama är ansluten, men den här modellen är inte tillgänglig:' },
   aiAvailableModels: { en: 'Available models:', nl: 'Beschikbare modellen:', sv: 'Tillgängliga modeller:' },
   aiHostUnavailable: { en: 'Ollama is not reachable at', nl: 'Ollama is niet bereikbaar op', sv: 'Ollama kan inte nås på' },
+  answerGenerationError: { en: 'Answer generation error:', nl: 'Fout bij het genereren van antwoorden:', sv: 'Fel vid generering av svar:' },
   selected: { en: 'You chose', nl: 'U koos', sv: 'Du valde' },
   messageForFamily: { en: 'Message for family', nl: 'Bericht voor familie', sv: 'Meddelande till familjen' },
   confirmedMessage: { en: 'Your message is ready', nl: 'Uw bericht is klaar', sv: 'Ditt meddelande är klart' },

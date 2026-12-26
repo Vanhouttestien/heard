@@ -85,6 +85,7 @@ export interface AnswerOptionsResponse {
   options: AnswerOption[];
   source: 'ollama' | 'fallback';
   unavailable?: boolean;
+  reason?: string;
 }
 
 export async function fetchAnswerOptions(payload: {

@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import {
+  GeneratedAnswerOptionsSchema,
   AnswerOptionsRequestSchema,
   AnswerOptionsResponseSchema,
   PersonalizationRequestSchema,
@@ -269,7 +270,7 @@ export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<Ans
   const prompt = `Task: A family member asked a spoken question to a person who cannot speak. Generate exactly three short answer possibilities for the person to choose from.
 Question: ${parsed.question}
 Selected response language: ${languageName} (locale ${parsed.lang}).
-The three answer intents to cover are: affirmative (${parsed.fixedOptions[0]}), negative (${parsed.fixedOptions[1]}), and uncertain (${parsed.fixedOptions[2]}). Word these naturally for this question while preserving each intent.
+Return the answers in this exact order: affirmative (${parsed.fixedOptions[0]}), negative (${parsed.fixedOptions[1]}), uncertain (${parsed.fixedOptions[2]}). Word them naturally for this question while preserving each intent.
 Previously generated answer sets (do not repeat these): ${previousAnswerLines || 'none'}
 Previously CONFIRMED choices (context only): ${historyLines || 'none'}
 Available categories and options (context only): ${categoryLines || 'none'}
@@ -288,12 +289,14 @@ Rules:
 - Check that every label and reason is in ${languageName} before returning the response.
 - When previous answer sets are listed, make this set meaningfully different; do not reuse or lightly rephrase any prior answer label.
 
-Return JSON only with exactly one option for each intent, using this schema:
-{"options":[{"label":"complete answer in the selected language","intent":"affirmative|negative|uncertain"}]}`;
+Return JSON only with exactly three options in the order above:
+{"options":[{"label":"complete answer in the selected language","reason":"optional short context"}]}`;
 
   const raw = await chatForJson(prompt, parsed.previousAnswerSets?.length ? 0.7 : 0.2);
-  const ai = AnswerOptionsResponseSchema.parse(raw);
-  return { options: ai.options.map((option) => ({ ...option, source: 'ai' as const })) };
+  const ai = GeneratedAnswerOptionsSchema.parse(raw);
+  const intents: AnswerOption['intent'][] = ['affirmative', 'negative', 'uncertain'];
+  const response = { options: ai.options.map((option, index) => ({ ...option, source: 'ai' as const, intent: intents[index] })) };
+  return AnswerOptionsResponseSchema.parse(response);
 }
 
 export function fallbackAnswerOptions(input: AnswerOptionsRequest): AnswerOptionsResponse {

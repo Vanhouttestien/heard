@@ -68,7 +68,6 @@ describe('answer options', () => {
             options: fixedOptions.map((label, index) => ({
               label,
               reason: label,
-              intent: ['affirmative', 'negative', 'uncertain'][index],
             })),
           }),
         },
@@ -76,12 +75,13 @@ describe('answer options', () => {
     });
 
     try {
-      await getAnswerOptions({
+      const response = await getAnswerOptions({
         ...baseRequest,
         lang,
         fixedOptions,
         previousAnswerSets: [['Earlier yes', 'Earlier no', 'Earlier maybe']],
       });
+      expect(response.options.map((option) => option.intent)).toEqual(['affirmative', 'negative', 'uncertain']);
       expect(prompt).toContain(`Selected response language: ${language} (locale ${lang}).`);
       expect(prompt).toContain(`do not answer in ${otherLanguages} or any other language`);
       expect(prompt).toContain(`Check that every label and reason is in ${language}`);
