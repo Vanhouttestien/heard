@@ -60,6 +60,8 @@ export function App() {
   const [stats, setStats] = useState(() => loadStats());
   const [questionInput, setQuestionInput] = useState('');
   const [answerGeneration, setAnswerGeneration] = useState(0);
+  const previousAnswerSetsRef = useRef<string[][]>([]);
+  const answerHistoryQuestionRef = useRef<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [sttError, setSttError] = useState<string | null>(null);
@@ -269,6 +271,8 @@ export function App() {
     setSttError(null);
     setQuestionInput('');
     setAnswerGeneration(0);
+    previousAnswerSetsRef.current = [];
+    answerHistoryQuestionRef.current = null;
     cancelSpeech();
     setSuggestions([]);
     setScreen({ name: 'question', step: 'capture', question: '', options: [] });
@@ -323,12 +327,20 @@ export function App() {
   function handleQuestionContinue() {
     const q = questionInput.trim();
     if (q.length < 2) return;
+    if (answerHistoryQuestionRef.current !== q) {
+      previousAnswerSetsRef.current = [];
+      answerHistoryQuestionRef.current = q;
+    }
     setSttError(null);
     setScreen({ name: 'question', step: 'answers', question: q, options: [] });
   }
 
   function handleRegenerateAnswers() {
     if (screen.name !== 'question' || screen.step !== 'answers') return;
+    previousAnswerSetsRef.current = [
+      ...previousAnswerSetsRef.current,
+      screen.options.map((option) => option.label),
+    ].slice(-5);
     setScreen({ ...screen, options: [] });
     setAnswerGeneration((generation) => generation + 1);
   }
@@ -496,6 +508,7 @@ export function App() {
       confirmedHistory: context.confirmedHistory,
       categoryOptions: context.categoryOptions,
       customLabels: custom.options.map((o) => o.label),
+      previousAnswerSets: previousAnswerSetsRef.current,
     }).then((res) => {
       if (cancelled) return;
       const options = res.options.length ? res.options : fallback;
@@ -860,7 +873,10 @@ function QuestionAnswersScreen({ lang, question, options, onPick, onRegenerate }
           <button key={`${o.label}-${i}`} onClick={() => onPick(o.label)}
             className={`patient-choice patient-answer-choice min-h-[clamp(4rem,15vh,8rem)] rounded-3xl border-2 p-5 text-left shadow-sm hover:shadow-md ${o.source === 'ai' ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-600' : 'border-slate-300 bg-white hover:border-calm-700'}`}>
             {o.source === 'ai' && (
-              <div className="text-xs uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</div>
+              <div className="mb-2 flex items-center justify-between gap-2 text-xs uppercase tracking-wide text-emerald-700">
+                <span>{t(o.intent === 'affirmative' ? UI.yes : o.intent === 'negative' ? UI.no : UI.notSure, lang)}</span>
+                <span className="flex items-center gap-1"><Sparkles size={14} /> {t(UI.aiLabel, lang)}</span>
+              </div>
             )}
             <div className="text-2xl font-semibold text-calm-900">{o.label}</div>
             {o.reason && <div className="text-sm text-slate-600 mt-2">{o.reason}</div>}

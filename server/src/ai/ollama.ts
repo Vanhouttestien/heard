@@ -81,7 +81,7 @@ export async function getOllamaStatus() {
   }
 }
 
-async function chatForJson(userPrompt: string): Promise<unknown> {
+async function chatForJson(userPrompt: string, temperature = 0.2): Promise<unknown> {
   const res = await fetchWithTimeout(`${config.ollamaBaseUrl}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -89,7 +89,7 @@ async function chatForJson(userPrompt: string): Promise<unknown> {
       model: config.ollamaModel,
       stream: false,
       format: 'json',
-      options: { temperature: 0.2 },
+      options: { temperature },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: userPrompt },
@@ -268,17 +268,23 @@ export async function getAnswerOptions(input: AnswerOptionsRequest): Promise<Ans
   const categoryLines = (parsed.categoryOptions || [])
     .map((c) => `${c.categoryLabel}: ${c.optionLabels.slice(0, 8).join(', ')}`)
     .join(' ; ');
+  const previousAnswerLines = (parsed.previousAnswerSets || [])
+    .map((set, index) => `Set ${index + 1}: ${set.join(' | ')}`)
+    .join('\n');
 
   const prompt = `Task: A family member asked a spoken question to a person who cannot speak. Generate exactly three short answer possibilities for the person to choose from.
 Question: ${parsed.question}
 Selected response language: ${languageName} (locale ${parsed.lang}).
 The three answer intents to cover are: affirmative (${parsed.fixedOptions[0]}), negative (${parsed.fixedOptions[1]}), and uncertain (${parsed.fixedOptions[2]}). Word these naturally for this question while preserving each intent.
+Previously generated answer sets (do not repeat these): ${previousAnswerLines || 'none'}
 Previously CONFIRMED choices (context only): ${historyLines || 'none'}
 Available categories and options (context only): ${categoryLines || 'none'}
 Your own custom buttons (context only): ${(parsed.customLabels || []).join(' | ') || 'none'}
 
 Rules:
 - Return exactly three short, concrete answers: one affirmative, one negative, and one uncertain.
+- Put the complete, natural response the person could send in each option's label; do not use only a generic "yes", "no", or "not sure" label.
+- Put the actual response in the label, not only in the optional reason. Omit reason unless it adds useful context.
 - Ground answers in the question, previously confirmed choices, and available/custom options when relevant.
 - Never assume what the person means or answer on their behalf; these are only possibilities for them to choose.
 - Never provide medical advice, diagnosis, or clinical interpretation.
@@ -286,11 +292,12 @@ Rules:
 - Write every label and reason only in ${languageName}; do not answer in ${otherLanguages.join(' or ')} or any other language.
 - Translate useful context into ${languageName}; do not copy words from the question or context in another language unless they are proper names.
 - Check that every label and reason is in ${languageName} before returning the response.
+- When previous answer sets are listed, make this set meaningfully different; do not reuse or lightly rephrase any prior answer label.
 
 Return JSON only with exactly one option for each intent, using this schema:
-{"options":[{"label":"string","reason":"short reason","intent":"affirmative|negative|uncertain"}]}`;
+{"options":[{"label":"complete answer in the selected language","intent":"affirmative|negative|uncertain"}]}`;
 
-  const raw = await chatForJson(prompt);
+  const raw = await chatForJson(prompt, parsed.previousAnswerSets?.length ? 0.7 : 0.2);
   const ai = AnswerOptionsResponseSchema.parse(raw);
   return { options: ai.options.map((option) => ({ ...option, source: 'ai' as const })) };
 }

@@ -79,6 +79,7 @@ export const AnswerOptionsRequestSchema = z.object({
     optionLabels: z.array(z.string().min(1)).max(20),
   })).max(12).optional(),
   customLabels: z.array(z.string().min(1).max(80)).max(40).optional(),
+  previousAnswerSets: z.array(z.array(z.string().min(1).max(80)).length(3)).max(5).optional(),
 });
 export type AnswerOptionsRequest = z.infer<typeof AnswerOptionsRequestSchema>;
 

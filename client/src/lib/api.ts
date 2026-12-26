@@ -94,6 +94,7 @@ export async function fetchAnswerOptions(payload: {
   confirmedHistory?: { categoryLabel: string; optionLabels: string[] }[];
   categoryOptions?: { categoryId: string; categoryLabel: string; optionLabels: string[] }[];
   customLabels?: string[];
+  previousAnswerSets?: string[][];
 }): Promise<AnswerOptionsResponse> {
   const res = await fetch('/api/ai/answer-options', {
     method: 'POST',

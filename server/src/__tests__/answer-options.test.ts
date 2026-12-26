@@ -30,6 +30,14 @@ describe('answer options', () => {
       { label: 'No', intent: 'affirmative' },
       { label: 'Not sure', intent: 'uncertain' },
     ] }).success).toBe(false);
+    expect(AnswerOptionsRequestSchema.safeParse({
+      ...baseRequest,
+      previousAnswerSets: [['Yes', 'No', 'Not sure']],
+    }).success).toBe(true);
+    expect(AnswerOptionsRequestSchema.safeParse({
+      ...baseRequest,
+      previousAnswerSets: [['Yes', 'No']],
+    }).success).toBe(false);
     expect(() => AnswerOptionsRequestSchema.parse({ lang: 'de', question: 'x', fixedOptions: [] })).toThrow();
   });
 
@@ -67,10 +75,19 @@ describe('answer options', () => {
     });
 
     try {
-      await getAnswerOptions({ ...baseRequest, lang, fixedOptions });
+      await getAnswerOptions({
+        ...baseRequest,
+        lang,
+        fixedOptions,
+        previousAnswerSets: [['Earlier yes', 'Earlier no', 'Earlier maybe']],
+      });
       expect(prompt).toContain(`Selected response language: ${language} (locale ${lang}).`);
       expect(prompt).toContain(`do not answer in ${otherLanguages} or any other language`);
       expect(prompt).toContain(`Check that every label and reason is in ${language}`);
+      expect(prompt).toContain('Previously generated answer sets (do not repeat these): Set 1: Earlier yes | Earlier no | Earlier maybe');
+      expect(prompt).toContain('make this set meaningfully different');
+      expect(prompt).toContain('complete, natural response the person could send in each option\'s label');
+      expect(prompt).toContain('not only in the optional reason');
     } finally {
       vi.unstubAllGlobals();
     }
